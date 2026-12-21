@@ -16,6 +16,7 @@ These win over `PROMPT.md` where they differ.
   `src/host.js` Wallpaper Engine; `src/gpu.js` passes declared by a list of bindings.
 - `src/wgsl/field.wgsl` the overcast, shared by the light volume and the cloud march. `light.wgsl` fills the light volume, `haze.wgsl` sums the
   air, `cloud.wgsl` marches overcast and plumes, `plume.wgsl` is an impact's dust and fire, `resolve.wgsl` upsamples with history.
+- `sparks.wgsl` the sparks round a fire column, `arcs.wgsl` thrown debris, `sky.wgsl` moon, its pieces and the rings.
 - `gen_*.wgsl` make noise, weather and land once at start. `ground.wgsl` draws the land, `scar.wgsl` new craters into a map laid out like the view,
   `gtaa.wgsl` smooths the land, `post.wgsl` is the film curve.
 - `node build.mjs` joins it all into `index.html`, which is the product.
@@ -25,6 +26,9 @@ These win over `PROMPT.md` where they differ.
 - `node tools/shot.mjs <dir> 3440x1440 "<name>|<query>|<scene time>" ...` writes `captures/<dir>/<name>.png`; `--warm=14` frames of history.
 - `node tools/strip.mjs <dir> 1720x720 "<query>" <start> <step> <frames>` for motion; `python tools/flicker.py captures/<dir>` for shimmer.
 - `python tools/metrics.py <png> ...` luma as `reference/README.md` defines it.
+- `node tools/set.mjs set` the capture set with its numbers: luma, meteor pace, full lists, the loop's first against last frame.
+- `node tools/rec.mjs <out.mp4> <w>x<h> "<query>" <t0> <t1> <scene seconds a frame>` records; `python tools/cycle.py` reads luma by phase and the
+  flash rules from a recording, `python tools/pops.py` finds what jumps in one frame. Run it after any change to events or lifetimes.
 - `node tools/bench.mjs high "<name>|<query>|<time>" ...` cost, with the yardstick that says whether the run counts.
 
 ## Breaks silently
@@ -32,3 +36,9 @@ These win over `PROMPT.md` where they differ.
 - In the loop every random slot repeats through `slotId`: a stream's slots must divide 240 s. `python tools/diff.py` on t and t + 240 must say 0.
 - `fieldFine` returns only a bound where its third value is 0: never add density there.
 - `src/wgsl/yard.wgsl` is the yardstick: changing it voids `tools/yardstick.json`.
+- A full event list drops what comes last, which shows as things popping: `set.mjs` must print 0 turned away. The limits stand in `scene.js`
+  and again as loop bounds in `cloud.wgsl`, `light.wgsl` and `ground.wgsl`.
+- What has a lifetime must have faded before it is dropped (dust 44 s, trails 20 s), and strikes outlive the ring they came from.
+- A scrolling noise phase (`u.n0.y` and the like) may only be multiplied by whole numbers, or it jumps each time the phase wraps.
+- `plume()` in `scene.js` works out the box the march searches from the same towers `plume.wgsl` builds: change both, or dust is cut off flat.
+- `RING_ALT` in `scene.js` is the 29 in `sky.wgsl`.
