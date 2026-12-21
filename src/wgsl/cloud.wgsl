@@ -6,6 +6,11 @@ fn lit(m: vec4f, v: vec4f, tau: f32, rd: vec3f, g: f32, cav: f32) -> vec3f {
   let ph = 0.62 * hg(c, g) + 0.38 * hg(c, -0.18);
   return m.rgb * (m.w * ph * exp(-tau) * 0.95 * mix(1.0, cav, 0.45) + (0.90 * exp(-0.34 * tau) + 0.25 * exp(-0.07 * tau)) * cav);
 }
+// dust is denser than cloud: what faces the light burns, what turns away goes dark
+fn litDust(m: vec4f, v: vec4f, tau: f32, rd: vec3f, cav: f32) -> vec3f {
+  let c = dot(rd, v.xyz); let ph = 0.62 * hg(c, 0.5) + 0.38 * hg(c, -0.18);
+  return m.rgb * (m.w * ph * exp(-tau) * 1.7 * mix(1.0, cav, 0.35) + (0.62 * exp(-0.65 * tau) + 0.10 * exp(-0.08 * tau)) * cav);
+}
 // the plumes a ray can meet, with where it enters and leaves their surroundings
 var<private> pn: i32 = 0; var<private> pid: array<u32, 7>; var<private> p0: array<f32, 7>; var<private> p1: array<f32, 7>;
 fn gather(ro: vec3f, rd: vec3f, tEnd: f32) {
@@ -70,8 +75,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let soft = max(u.cl.y * (1.0 + 9.0 * fe.y), st0 * 0.8); let sl = max(soft, 0.05);
     if (pl.i >= 0) {
       // dust: thick, brown, lit by the volume from outside and by its own fire from within
-      let P = plumes[pid[pl.i]]; let R = P.a.w; let sp = max(st, select(0.075, 0.03, P.b.z < 0.0) * R); let heat = pl.v.y; let trail = P.b.z < 0.0; let thin = select(1.0 - smoothstep(9.0, 44.0, P.b.x), 0.50, trail);
-      let ex = u.cl.x * 0.75 * smoothstep(0.0, max(0.10 * R, st0 * 0.7), e) * (0.015 + 0.985 * thin * thin) * min(1.0, 0.7 / st0);
+      let P = plumes[pid[pl.i]]; let R = P.a.w; let sp = max(st, select(0.075, 0.03, P.b.z < 0.0) * R); let heat = pl.v.y; let trail = P.b.z < 0.0; let thin = select(mix(1.0, 0.50, smoothstep(12.0, 40.0, P.b.x)), mix(0.80, 0.15, smoothstep(0.5, 13.0, pl.v.w)), trail);
+      let ex = u.cl.x * 0.75 * smoothstep(0.0, max(select(0.10, 0.28, trail) * R, st0 * 0.7), e) * (0.015 + 0.985 * thin * thin) * min(1.0, 0.7 / st0);
       let a = 1.0 - exp(-ex * sp);
       if (a > 0.002) {
         let q = vec3f(uv, volW(t)); let a0 = textureSampleLevel(tA0, sCl, q, 0.0); let a1 = textureSampleLevel(tA1, sCl, q, 0.0); let b0 = textureSampleLevel(tB0, sCl, q, 0.0); let b1 = textureSampleLevel(tB1, sCl, q, 0.0);
@@ -81,7 +86,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         else if (T > 0.25) { ta = max(plumeAt(p + da * k * 0.5, P, 0.2 * R, false).x, 0.0) * 9.0 / R + max(plumeAt(p + da * k * 1.6, P, 0.3 * R, false).x, 0.0) * 6.0 / R;
                         tb = max(plumeAt(p + db * k * 0.5, P, 0.2 * R, false).x, 0.0) * 9.0 / R + max(plumeAt(p + db * k * 1.6, P, 0.3 * R, false).x, 0.0) * 6.0 / R; }
         let cav = 0.08 + 1.15 * pl.v.z * pl.v.z; let dust = select(mix(vec3f(0.56, 0.38, 0.28), vec3f(0.24, 0.19, 0.18), smoothstep(8.0, 34.0, P.b.x)), vec3f(0.15, 0.125, 0.13), trail);
-        var S = dust * (lit(a0, a1, ta, rd, 0.45, cav) + lit(b0, b1, tb, rd, 0.45, cav * 0.55) * 1.05 + (u.amb.rgb + u.bou.rgb) * cav * exp(-1.5 * max(e / R, 0.0)));
+        var S = dust * (litDust(a0, a1, ta, rd, cav) + litDust(b0, b1, tb, rd, cav * 0.75) + (u.amb.rgb + u.bou.rgb) * cav * exp(-1.5 * max(e / R, 0.0)));
         S += fireColour(heat * 0.95) * heat * heat * 26.0 + fireColour(0.1) * heat * 0.9;
         let hz = textureSampleLevel(tHaze, sCl, q, 0.0);
         L += T * a * (S * hz.a + hz.rgb); ds += T * a * t; ws += T * a; T *= 1.0 - a;

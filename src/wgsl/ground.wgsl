@@ -43,17 +43,20 @@ struct O { @location(0) c: vec4f, @location(1) d: vec4f }
   let rr = length(v.p.xz - vec2f(u.cam.x, 0.0)); let er = (v.p.xz - vec2f(u.cam.x, 0.0)) / rr; let ea = vec2f(er.y, -er.x);
   let ga = (textureSampleLevel(tScar, sCl, sc + vec2f(sz.x, 0.0), 0.0).x - textureSampleLevel(tScar, sCl, sc - vec2f(sz.x, 0.0), 0.0).x) / (4.0 * sz.x * azSpan() * rr);
   let gr = (textureSampleLevel(tScar, sCl, sc + vec2f(0.0, sz.y), 0.0).x - textureSampleLevel(tScar, sCl, sc - vec2f(0.0, sz.y), 0.0).x) / (2.0 * sz.y * log(RF / RN) * rr);
-  let g = g0 + unlay(k.yz) * 0.10 * near * (0.22 + rocky) + er * gr + ea * ga;
+  // layers in the rock: shelves and small cliffs, bent and broken, so slopes are not smooth folds
+  let bed = l.x * 7.0 + (k0.x - 0.45) * 1.6 + m.x * 0.8 + (k0.w) * 0.9; let ledge = abs(fract(bed) - 0.5) * 2.0; let layer = fract(sin(floor(bed) * 12.99) * 437.6);
+  let g = g0 * mix(1.0, 0.45 + 1.25 * smoothstep(0.25, 0.75, ledge), rocky * near) + unlay(k.yz) * near * (0.022 + 0.20 * rocky) + er * gr + ea * ga;
   let up = upAt(v.p); let n = normalize(vec3f(-g.x, 1.0, -g.y) + vec3f(up.x, 0.0, up.z));
   let alt = l.x;
   // dark red-brown rock; pale dust and salt in the flats, drifted, thinning where the ground rises
   let drift = k.w + 0.30 * m.y + (k1.w - 0.5) * 0.5 + (k0.x - 0.45) * 0.9;
   let flat_ = (1.0 - rocky) * smoothstep(1.35, 0.55, alt + k.w * 0.35);
   var alb = mix(vec3f(0.165, 0.112, 0.112), vec3f(0.120, 0.052, 0.045), rocky);
-  alb = mix(alb, vec3f(0.44, 0.45, 0.52), flat_ * smoothstep(-0.45, 0.65, drift));
+  alb *= mix(1.0, 0.70 + 0.65 * layer, rocky * near);
+  alb = mix(alb, vec3f(0.45, 0.44, 0.49), flat_ * smoothstep(-0.45, 0.65, drift));
   alb = mix(alb, vec3f(0.40, 0.40, 0.42), 0.65 * sat(m.w));
   let burnt = burnAt(v.p.z);
-  alb = mix(alb, vec3f(0.050, 0.042, 0.042), max(sat(scar.z), 0.62 * smoothstep(0.02, 0.35, burnt))); alb = mix(alb, vec3f(0.20, 0.185, 0.185), 0.55 * sat(scar.w));
+  alb = mix(alb, vec3f(0.050, 0.042, 0.042), max(sat(scar.z), 0.80 * smoothstep(0.02, 0.35, burnt))); alb = mix(alb, vec3f(0.20, 0.185, 0.185), 0.55 * sat(scar.w));
   alb *= 0.50 + 0.95 * k.x;
   let q = vec3f(uv, volW(t) - 0.004);
   let a0 = textureSampleLevel(tA0, sCl, q, 0.0);
@@ -68,7 +71,7 @@ struct O { @location(0) c: vec4f, @location(1) d: vec4f }
     if (r2 > L.c.w * L.c.w) { continue; }
     let r = sqrt(r2); let wd = w / r; let edge = 1.0 - r / L.c.w; let I = L.c.rgb * edge * edge / (r2 + L.p.w * L.p.w);
     if (dot(I, LUM) < 0.006) { continue; }
-    let nl = max(dot(n, wd), 0.0); let hv = normalize(wd - rd); let nh = max(dot(n, hv), 0.0); if (nl <= 0.0) { continue; }
+    let nl = sat((dot(n, wd) + 0.30 * flat_) / (1.0 + 0.30 * flat_)); let hv = normalize(wd - rd); let nh = max(dot(n, hv), 0.0); if (nl <= 0.0) { continue; }
     // ridges in between hide the light
     var sh = 1.0; let st = min(r, 12.0) / 5.0;
     for (var j = 1; j < 5; j++) { let s = v.p + wd * (st * f32(j)); sh = min(sh, sat(0.5 + (altitude(s) - heightAt(s.xz, 2.0) + 0.03) * 3.0 / (st * f32(j) * 0.12 + 0.25))); if (sh < 0.01) { break; } }
@@ -83,12 +86,12 @@ struct O { @location(0) c: vec4f, @location(1) d: vec4f }
     let cl1 = textureSampleLevel(tNoise, sRep, vec3f(v.p.xz * u.n2.x + vec2f(0.0, u.n2.y), 0.21), 0.0); let cl2 = textureSampleLevel(tNoise, sRep, vec3f(v.p.xz * u.n3.x + vec2f(0.0, u.n3.y), 0.77), 0.0);
     let foot = max(fw * 0.65, vec2f(0.004));
     // most of the plain is dark; fire holds on in a few places, densest in their middle
-    let cc = cl1.z * 0.55 + cl2.w * 0.30 + cl2.x * 0.18; let cluster = smoothstep(0.60, 0.80, cc); let level = 1.0 - smoothstep(0.10, 0.34, steep);
+    let cc = cl1.z * 0.55 + cl2.w * 0.30 + cl2.x * 0.18; let cluster = smoothstep(0.60, 0.80, cc); let level = 1.0 - smoothstep(0.10, 0.34, max(steep, length(vec2f(gr, ga))));
     let f = (fires(v.p.xz, foot, 120.0, cluster * cluster, 1.0) + fires(v.p.xz, foot, 31.0, 0.35 * cluster + 0.012, 5.0) * 5.0) * level;
     // ember rivers wind over the plains: contours of a slow noise, with side arms, crusted over in places; never thinner than a pixel, only dimmer
     let v1 = cl2.z + (k0.x - 0.45) * 0.030 + (cl1.x - 0.5) * 0.10; let v2 = cl1.w + (k0.w) * 0.020 + (cl2.x - 0.5) * 0.12; let px = max(fw.x, fw.y); let f1 = px * u.n3.x * 5.0; let f2 = px * u.n2.x * 5.0; let d1 = abs(v1 - 0.5); let d2 = abs(v2 - 0.5);
     let w1 = max(0.0075, f1 * 0.8); let w2 = max(0.0035, f2 * 0.8); let main_ = exp(-d1 * d1 / (w1 * w1)) * 0.0075 / w1; let arm = exp(-d2 * d2 / (w2 * w2)) * 0.0035 / w2 * smoothstep(0.10, 0.02, d1);
-    let river = (main_ + 0.8 * arm) * smoothstep(1.7, 1.0, alt) * smoothstep(0.42, 0.62, cl1.z * 0.6 + cl1.x * 0.4) * (0.12 + 1.5 * smoothstep(0.30, 0.70, k1.x)) + 0.05 * exp(-d1 * d1 * 900.0) * smoothstep(1.7, 1.0, alt) * smoothstep(0.42, 0.62, cl1.z * 0.6 + cl1.x * 0.4);
+    let river = (main_ + 0.45 * arm) * smoothstep(1.7, 1.0, alt) * smoothstep(0.50, 0.66, cl1.z * 0.6 + cl1.x * 0.4) * (0.12 + 1.5 * smoothstep(0.30, 0.70, k1.x)) + 0.05 * exp(-d1 * d1 * 900.0) * smoothstep(1.7, 1.0, alt) * smoothstep(0.50, 0.66, cl1.z * 0.6 + cl1.x * 0.4);
     c += vec3f(1.0, 0.27, 0.050) * f * 120.0 * pow(burnt, 1.15) + vec3f(1.0, 0.17, 0.028) * cluster * 0.45 * level * pow(burnt, 1.2) + vec3f(1.0, 0.24, 0.042) * river * level * 15.0 * pow(burnt, 1.1);
   }
   let hz = textureSampleLevel(tHaze, sCl, vec3f(uv, volW(t)), 0.0); c = c * hz.a + hz.rgb;

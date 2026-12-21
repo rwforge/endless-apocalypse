@@ -6,14 +6,14 @@ fn smax(a: f32, b: f32, k: f32) -> f32 { let h = max(k - abs(a - b), 0.0) / k; r
 // x depth into it (km, negative outside), y heat, z 0 in creases to 1 on lobes, w height above ground in sizes
 fn plumeAt(p: vec3f, pl: Plume, foot: f32, detail: bool) -> vec4f {
   let R = pl.a.w; let age = pl.b.x; let sd = pl.b.y;
-  let hr = altitude(p) - pl.c.x; let h = max(hr, 0.0); let lean = vec2f(pl.b.w, 0.35 * pl.b.w) * 0.010 * age * h; let q3 = vec3f(p.x - pl.a.x - lean.x, h, p.z - pl.a.z - lean.y) / R;
-  let out = 1.0 - exp(-age / 10.0); let up = (1.0 - exp(-age / 7.0)) * (1.0 + age * 0.012); let gone = smoothstep(20.0, 46.0, age);
+  let hr = altitude(p) - pl.c.x; let h = max(hr, 0.0); let lean = vec2f(pl.b.w, 0.35 * pl.b.w) * 0.006 * age * h; let q3 = vec3f(p.x - pl.a.x - lean.x, h, p.z - pl.a.z - lean.y) / R;
+  let quick = 1.0 + 0.9 * pl.c.w; let out = 1.0 - exp(-age * quick / 9.0); let up = (1.0 - exp(-age * quick / 7.0)) * (1.0 + age * 0.010); let gone = smoothstep(20.0, 46.0, age);
   let rho = length(q3.xz);
   // separate towers of rolling dust round the strike, unequal in height, with gaps between them
   var e0 = -9.0;
   for (var i = 0; i < 6; i++) {
-    let f = f32(i); let a = f * 2.4 + sd * 6.28; let s1 = fract(sd * 13.7 + f * 0.381); let s2 = fract(sd * 7.3 + f * 0.617); let far = 0.25 + (0.35 + 1.55 * s1) * out; let tall = (1.1 + 2.7 * s2 * s2) * (1.25 - 0.55 * s1) * up;
-    let dir = vec3f(cos(a), 0.0, sin(a)); let r = (0.34 + (0.36 + 0.42 * s2) * out);
+    let f = f32(i); let a = f * 2.4 + sd * 6.28; let s1 = fract(sd * 13.7 + f * 0.381); let s2 = fract(sd * 7.3 + f * 0.617); let far = 0.25 + (0.45 + 2.0 * s1) * out; let tall = (0.9 + 1.7 * s2 * s2) * (1.25 - 0.55 * s1) * up;
+    let dir = vec3f(cos(a), 0.0, sin(a)); let r = (0.34 + (0.46 + 0.50 * s2) * out);
     // a stalk leaning outwards, a head on top of it
     let base = dir * far * 0.62; let head = dir * far + vec3f(0.0, tall, 0.0); let ab = head - base; let k = clamp(dot(q3 - base, ab) / max(dot(ab, ab), 1e-3), 0.0, 1.0);
     e0 = smax(e0, r * mix(0.80, 1.18, k * k) - length(q3 - base - ab * k), 0.24);
@@ -22,7 +22,7 @@ fn plumeAt(p: vec3f, pl: Plume, foot: f32, detail: bool) -> vec4f {
   e0 = smax(e0, (0.34 + 0.16 * out) - length(vec2f(max(rho - rb * 0.72, 0.0) * 0.55, max(h / R, 0.0))), 0.4);
   // the standing column of fire, where there is one: how far it is, so the march looks for it above the dust as well
   let pil = pl.c.w; let Hf = (pl.b.z / R) * (1.0 - exp(-age / 1.6)) * mix(exp(-age / 4.2), 1.0, pil);
-  let dc = select(9.0, max(rho - 1.25, h / R - Hf * 1.30), pil > 0.0 && age < 19.0);
+  let dc = select(9.0, max(rho - 1.9, h / R - Hf * 1.30), pil > 0.0 && age < 19.0);
   if (e0 < -1.0 && dc > 0.12) { return vec4f(max(e0 + 0.85, -dc) * R, 0.0, 1.0, h / R); }
   // the lobes climb with the dust and turn over
   let l = vec3f(q3.x, hr / R, q3.z) * (1.0 - 0.28 * out) - vec3f(0.0, 1.9 * up + age * 0.012, 0.0);
@@ -35,16 +35,16 @@ fn plumeAt(p: vec3f, pl: Plume, foot: f32, detail: bool) -> vec4f {
     let o = textureSampleLevel(tNoise, sRep, (l + (m.zwy - 0.5) * 0.08) * 1.9 + sd * 2.0, log2(max(foot / R * 1.9 * 128.0, 1.0)));
     e += (o.x - 0.45) * 0.15; cav *= 0.45 + 0.55 * smoothstep(0.18, 0.78, o.x);
   }
-  e -= gone * (0.55 + 0.9 * (1.0 - m.w));
+  e -= gone * (0.45 + 2.2 * (1.0 - smoothstep(0.25, 0.75, n.w * 0.6 + m.w * 0.4)));
   // fire: a ball at first, then a column that stands in the dust and burns out; after that a glow deep in the creases
-  let y = max(h / R, 0.0); let rf = (0.30 + 0.80 * exp(-y * 1.4) * (1.0 - exp(-age / 0.7))) * (1.0 + 0.4 * exp(-age / 2.0));
+  let y = max(h / R, 0.0); let burst = exp(-age / 0.9); let rf = (0.30 + 0.80 * exp(-y * 1.4) * (1.0 - exp(-age / 0.22))) * (1.0 + 0.4 * exp(-age / 2.0) + 0.7 * burst);
   let core = min(rf - rho + (n.x - 0.5) * 0.9 + (m.x - 0.5) * 0.55, (Hf - y) * 0.5 + (n.w - 0.5));
-  var heat = smoothstep(-0.05, 0.50, core) * exp(-age / 5.0) * 1.7; e = max(e, core - 0.05 - age * 0.09);
+  var heat = smoothstep(-0.05, 0.50, core) * exp(-age / 5.0) * (1.5 + 1.0 * burst); e = max(e, core - 0.05 - age * 0.09);
   if (dc <= 0.12) { // the standing column: torn edges that race upwards, wider towards the top
     let fq = vec3f(q3.x, hr / R - age * 1.15, q3.z); let c1 = textureSampleLevel(tNoise, sRep, fq * vec3f(0.30, 0.13, 0.30) + sd * 3.0, log2(max(foot / R * 0.30 * 128.0, 1.0))); let c2 = textureSampleLevel(tNoise, sRep, fq * vec3f(1.25, 0.55, 1.25) + sd, log2(max(foot / R * 1.25 * 128.0, 1.0)));
-    let yh = y / max(Hf, 0.1); let live = pil * (1.0 - smoothstep(11.0, 18.0, age)); let wide = (0.40 + 0.34 * yh + 0.25 * exp(-y * 1.6)) * mix(0.35, 1.0, live);
-    let co = min(wide - length(q3.xz + (c1.zw - 0.5) * 0.9 * smoothstep(0.0, 2.0, y)) + (c1.x - 0.5) * 0.55 + (c2.x - 0.5) * 0.65, (0.86 - yh) * 2.6 + (c1.w - 0.5) * 1.5 + (c2.w - 0.5) * 0.9) - (1.0 - live) * 0.7;
-    if (co > -0.1) { heat = max(heat, smoothstep(-0.04, 0.42, co) * (1.15 - 0.70 * yh * yh) * sqrt(live)); e = max(e, co); }
+    let yh = y / max(Hf, 0.1); let live = pil * (1.0 - smoothstep(11.0, 18.0, age)); let wide = (0.42 + 0.62 * yh + 0.95 * exp(-y * 1.5)) * mix(0.35, 1.0, live);
+    let co = min(wide - length(q3.xz + (c1.zw - 0.5) * 1.7 * smoothstep(0.0, 4.0, y)) + (c1.x - 0.5) * 0.55 + (c2.x - 0.5) * 0.65, (0.86 - yh) * 2.6 + (c1.w - 0.5) * 1.1 + (c2.w - 0.5) * 0.7) - (1.0 - live) * 0.7;
+    if (co > -0.1) { heat = max(heat, (0.30 * smoothstep(-0.04, 0.12, co) + 0.80 * smoothstep(0.10, 0.75, co + (c2.x - 0.5) * 0.5)) * (1.12 - 0.60 * yh * yh) * sqrt(live)); e = max(e, co); }
   }
   heat += (1.0 - cav) * exp(-y * 0.9) * exp(-age / 9.0) * 0.75 * smoothstep(2.4, 0.4, rho);
   return vec4f(e * R, heat, cav, y);
@@ -61,6 +61,6 @@ fn trailAt(p: vec3f, pl: Plume, foot: f32) -> vec4f {
   let q = p - pl.a.xyz - pl.c.xyz * pl.b.w; let f = 1.0 / max(R * 3.4, 0.6);
   let n = textureSampleLevel(tNoise, sRep, q * f + vec3f(sd, tau * 0.006, 0.0), log2(max(foot * f * 128.0, 1.0)));
   let m = mix(textureSampleLevel(tNoise, sRep, q * f * 9.7 + sd, log2(max(foot * f * 9.7 * 128.0, 1.0))), textureSampleLevel(tNoise, sRep, q * f * 4.3 + sd, log2(max(foot * f * 4.3 * 128.0, 1.0))), smoothstep(1.0, 7.0, tau)); // the grain grows with the smoke
-  let e = w * (0.85 + (n.x - 0.5) * 0.5 + (m.x - 0.5) * 0.95) - length(r + (n.zwy - 0.5) * R * mix(0.05, 1.1, smoothstep(0.5, 11.0, tau))) - w * 1.5 * smoothstep(5.0, 20.0, tau) - w * smoothstep(TRAIL - 7.0, TRAIL, s);
-  return vec4f(e, exp(-tau / 0.40) * 0.75, 0.25 + 0.75 * smoothstep(0.2, 0.8, m.x), 0.0);
+  let puff = textureSampleLevel(tNoise, sRep, q * f * 0.31 + sd * 2.0, 0.0); let e = w * (0.42 + 0.75 * puff.z + (n.x - 0.5) * 1.5 * smoothstep(0.4, 3.0, tau) + (m.x - 0.5) * 1.1) - length(r + (n.zwy - 0.5) * R * mix(0.05, 1.1, smoothstep(0.5, 11.0, tau))) - w * 1.5 * smoothstep(5.0, 20.0, tau) - w * smoothstep(TRAIL - 7.0, TRAIL, s) - w * 2.0 * smoothstep(11.0, 14.0, altitude(p));
+  return vec4f(e, exp(-tau / 0.40) * 0.75, 0.25 + 0.75 * smoothstep(0.2, 0.8, m.x), tau);
 }

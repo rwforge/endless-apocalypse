@@ -6,7 +6,7 @@ fn stripes(q: vec2f, n: i32, side: vec2f, seed: i32) -> vec2f {
     let o = vec2i(x, y); let r = rnd(vec3i(c + o, 2), n, seed).xy - 0.5; let v = f - vec2f(o) - r * 0.9;
     let w = max(exp(-dot(v, v) * 2.0) - 0.011, 0.0); let ph = dot(v, side) * 6.2831853; s += vec2f(cos(ph), sin(ph)) * w; ws += w;
   } }
-  s /= ws; return s / max(length(s), 0.35);
+  s /= ws; return s / max(length(s), 0.72);
 }
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) id: vec3u) {
