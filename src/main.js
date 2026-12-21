@@ -57,6 +57,8 @@ window.__near = (a, b) => { const r = []; for (let t = a; t < b; t += 0.5) { sce
 // the most of everything at once over a cycle, and what found its list full
 window.__count = () => { DROP.fill(0); const m = [0, 0, 0, 0, 0]; for (let t = 0; t < 240; t += 0.25) { scene(t); [S.nL, S.nM, S.nH, S.nC, S.nP].forEach((v, i) => { m[i] = max(m[i], v); }); }
   return 'most at once (turned away): ' + ['lights', 'meteors', 'wells', 'craters', 'dust and trails'].map((n, i) => n + ' ' + m[i] + ' of ' + [MAXL, MAXM, MAXH, MAXC, MAXP][i] + ' (' + DROP[i] + ')').join(', '); };
+// what the scene code costs on the processor, in ms a frame, with and without the dragon in view
+window.__cpu = () => [40, 115, 150, 165, 215].map((t) => { for (let i = 0; i < 60; i++) scene(t + i / 24); const a = performance.now(); for (let i = 0; i < 200; i++) scene(t + i / 200); return t + ' s ' + ((performance.now() - a) / 200).toFixed(2); }).join('   ');
 // how fast meteors cross the screen: medium ones in 16:9 frame widths a second, near ones in frame heights a second, first and last sight
 window.__speeds = () => {
   const at = (t) => { scene(t); uniforms(t); const m = new Map(), c = UO.cam, dt = (v, k) => v[0] * UD[UO[k]] + v[1] * UD[UO[k] + 1] + v[2] * UD[UO[k] + 2];

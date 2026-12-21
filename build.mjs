@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), readable = process.argv.includes('--readable');
 const read = (f) => readFileSync(path.join(here, 'src', f), 'utf8').replace(/\r\n/g, '\n');
-const JS = ['host.js', 'math.js', 'bluenoise.js', 'gpu.js', 'tiers.js', 'scene.js', 'render.js', 'main.js']; // order matters
+const JS = ['host.js', 'math.js', 'bluenoise.js', 'gpu.js', 'tiers.js', 'dragon.js', 'scene.js', 'render.js', 'main.js']; // order matters
 const strip = (s) => readable ? s : s.replace(/\/\/[^\n]*/g, '').replace(/[ \t]+/g, ' ').replace(/\n\s*/g, '\n').trim();
 const wgsl = {};
 for (const f of readdirSync(path.join(here, 'src/wgsl'))) wgsl[f.replace('.wgsl', '')] = strip(read('wgsl/' + f));

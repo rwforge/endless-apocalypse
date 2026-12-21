@@ -17,6 +17,7 @@ fn gather(ro: vec3f, rd: vec3f, tEnd: f32) {
   let hd = length(rd.xz); let d = rd.xz / max(hd, 1e-4);
   for (var i = 0u; i < u32(u.veil.z) && i < 128u; i++) {
     let P = plumes[i]; let R = P.a.w;
+    if (P.b.z < -2.5) { continue; } // the dragon's fire is drawn elsewhere
     if (P.b.z < 0.0) { // trail: nearest points of the ray and its line
       let w0 = P.a.xyz - ro; let b = -dot(rd, P.c.xyz); let den = max(1.0 - b * b, 1e-3); let dq = dot(rd, w0); let e = -dot(P.c.xyz, w0);
       let s = clamp((b * dq - e) / den, 0.0, TRAIL); let c = P.a.xyz - P.c.xyz * s; let tc = dot(rd, c - ro); let wmax = R * 2.0 + 0.05;

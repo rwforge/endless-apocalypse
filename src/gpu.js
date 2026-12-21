@@ -6,9 +6,9 @@ const BPP = { rgba16float: 8, rgba8unorm: 4, r32float: 4, depth32float: 4, rg16f
 function texture(name, w, h, format, o = {}) {
   if (G[name + '#']) { vram -= G[name + '#'].bytes; G[name + '#'].destroy(); }
   const d = o.d || 1, mips = o.mips || 1;
-  const t = device.createTexture({ label: name, size: [w, h, d], format, dimension: o.d ? '3d' : '2d', mipLevelCount: mips,
-    usage: format === 'depth32float' || o.rt ? GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING : TUSE() });
-  t.bytes = w * h * d * BPP[format] * (mips > 1 ? 1.34 : 1); vram += t.bytes;
+  const t = device.createTexture({ label: name, size: [w, h, d], format, dimension: o.d ? '3d' : '2d', mipLevelCount: mips, sampleCount: o.samples || 1,
+    usage: o.samples ? GPUTextureUsage.RENDER_ATTACHMENT : format === 'depth32float' || o.rt ? GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING : TUSE() });
+  t.bytes = w * h * d * (o.samples || 1) * BPP[format] * (mips > 1 ? 1.34 : 1); vram += t.bytes;
   G[name + '#'] = t; G[name] = t.createView();
   if (mips > 1) for (let i = 0; i < mips; i++) G[name + '@' + i] = t.createView({ baseMipLevel: i, mipLevelCount: 1 });
   return t;
@@ -43,7 +43,7 @@ function makePass(def) {
   const pipe = def.compute
     ? device.createComputePipelineAsync({ label: def.name, layout, compute: { module, entryPoint: def.entry || 'main' } })
     : device.createRenderPipelineAsync({ label: def.name, layout, vertex: { module, entryPoint: def.vs || 'vs' }, fragment: { module, entryPoint: def.fs || 'fs', targets: def.targets },
-      primitive: { topology: def.topology || 'triangle-list' }, depthStencil: def.depth });
+      primitive: { topology: def.topology || 'triangle-list' }, depthStencil: def.depth, multisample: { count: def.samples || 1 } });
   const P = { name: def.name, names, bgl, module, pipe: null, bgs: {}, ready: pipe.then((p) => { P.pipe = p; }) };
   passes.push(P);
   return P;
