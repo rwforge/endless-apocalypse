@@ -28,6 +28,7 @@ window.__shot = async (t, warm = 12, fps = 24) => {
   for (let i = warm; i >= 0; i--) { draw(t - i / fps); await queue.onSubmittedWorkDone(); await nextFrame(); }
   return { w: W, h: H, vram: round(vram / 1048576), errors: window.__errors || [] };
 };
+window.__fps = (f) => { settings.fps = f; };
 window.__next = async (t) => { draw(t); await queue.onSubmittedWorkDone(); await nextFrame(); };
 // tenth percentile of a fixed shader: compare with its record to see whether the GPU was free and at full clock
 let yard;

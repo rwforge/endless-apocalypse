@@ -7,7 +7,8 @@ fn unsquash(c: vec4f) -> vec4f { let k = fromY(c.xyz); return vec4f(max(k / max(
 fn main(@builtin(global_invocation_id) id: vec3u) {
   if (any(vec2f(id.xy) >= u.res.xy)) { return; }
   let uv = (vec2f(id.xy) + 0.5) * u.res.zw;
-  let gd0 = textureLoad(tDist, vec2i(id.xy), 0).x; let gd = select(400.0, gd0, gd0 > 0.0);
+  // next to the sky, take what stands behind the ridge; how much of the pixel the ridge covers is known more finely elsewhere
+  var gd = 0.0; for (var y = -1; y <= 1; y++) { for (var x = -1; x <= 1; x++) { let g0 = textureLoad(tDist, clamp(vec2i(id.xy) + vec2i(x, y), vec2i(0), vec2i(u.res.xy) - 1), 0).x; if (g0 <= 0.0) { gd = 400.0; } else if ((x == 0 && y == 0) && gd < 400.0) { gd = g0; } } }
   let cp = uv * u.cres.xy - 0.5 - u.jit.xy; let base = vec2i(floor(cp + 0.5));
   let lim = vec2i(u.cres.xy) - 1;
   var acc = vec4f(0.0); var wa = 0.0; var m1 = vec4f(0.0); var m2 = vec4f(0.0); var wm = 0.0; var near = 0.0; var dist = 0.0;

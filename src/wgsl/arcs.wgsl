@@ -1,15 +1,15 @@
 // Burning debris thrown out by a strike: ballistic arcs, thick and thin, each drawn as a curved ribbon.
 const SEG = 12u; const PER = 30u;
 struct V { @builtin(position) pos: vec4f, @location(0) q: vec2f, @location(1) @interpolate(flat) g: vec3f, @location(2) @interpolate(flat) z: f32 }
-fn at(P: Plume, d: vec2f, v: vec2f, t: f32) -> vec3f { return P.a.xyz + vec3f(d.x * v.x * t, 0.35 + v.y * t - 0.5 * 0.115 * sqrt(P.a.w) * t * t, d.y * v.x * t); }
+fn at(P: Plume, d: vec2f, v: vec2f, t: f32) -> vec3f { return P.a.xyz + vec3f(d.x * (v.x * t + 0.55 * P.a.w * fract(v.y * 91.0)), 0.35 + 0.5 * P.a.w * fract(v.x * 57.0) + v.y * t - 0.5 * 0.115 * sqrt(P.a.w) * t * t, d.y * (v.x * t + 0.55 * P.a.w * fract(v.y * 91.0))); }
 fn scr(p: vec3f) -> vec3f { let d = p - camPos(); let w = max(dot(d, u.cF.xyz), 0.05); return vec3f(dot(d, u.cR.xyz) / (u.cU.w * w), dot(d, u.cU.xyz) / (u.cU.w * w), w); }
 @vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> V {
   let P = plumes[ii / PER]; let j = f32(ii % PER); var o: V; o.pos = vec4f(2.0, 2.0, 0.0, 1.0);
   let age = P.b.x; if (P.b.z < 0.0 || age > 11.0 || age < 0.05) { return o; }
   let R = P.a.w; let s = P.b.y * 57.0; let h1 = hash21(vec2f(j, s)); let h2 = hash21(vec2f(j + 40.0, s)); let h3 = hash21(vec2f(j + 80.0, s));
   let an = h1 * 6.2831853; let d = vec2f(cos(an), sin(an)); let el = 0.35 + 1.00 * h2; let sp = sqrt(R) * (0.28 + 0.72 * h3);
-  let v = vec2f(cos(el), sin(el)) * sp; let born = 0.5 * hash21(vec2f(j + 120.0, s));
-  let t1 = age - born; let k = f32(vi >> 1u) / f32(SEG); let t = max(t1 - k * (1.0 + 2.0 * h2), 0.0); if (t1 <= 0.0) { return o; }
+  let v = vec2f(cos(el), sin(el)) * sp; let born = 1.6 * hash21(vec2f(j + 120.0, s));
+  let t1 = age - born; let k = f32(vi >> 1u) / f32(SEG); let t = t1 - k * min(0.45 + 1.5 * h2, t1 * 0.55); if (t1 <= 0.0) { return o; }
   let a = scr(at(P, d, v, t)); let b = scr(at(P, d, v, t + 0.05)); var dir = b.xy - a.xy; dir /= max(length(dir), 1e-6);
   let px = 2.0 * u.res.w; let w0 = R * (0.005 + 0.016 * h3 * h3) / (u.cU.w * a.z); let w = max(w0 * (1.0 - 0.75 * k), px * 0.8) * 2.2; let side = f32(vi & 1u) * 2.0 - 1.0;
   let q = a.xy + vec2f(-dir.y, dir.x) * w * side; o.pos = vec4f(q.x * u.cU.w / u.cR.w, q.y, 0.5, 1.0);

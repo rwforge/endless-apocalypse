@@ -11,9 +11,9 @@ fn fires(p: vec2f, foot: vec2f, cells: f32, chance: f32, seed: f32) -> f32 {
   for (var y = -1.0; y <= 1.0; y += 1.0) { for (var x = -1.0; x <= 1.0; x += 1.0) {
     let o = c + vec2f(x, y); let id = o - floor(o / vec2f(4096.0, cells)) * vec2f(4096.0, cells); let h = hash21(id + seed); let h2 = hash21(id + seed + 17.0); let h3 = hash21(id + seed + 31.0);
     if (h > chance) { continue; }
-    let r = 0.005 + 0.020 * h2 * h2 * h2 * h2; let d = (s - o - vec2f(hash21(id + seed + 43.0), h3)) * km; let rr = max(vec2f(r), foot);
+    let r = 0.004 + 0.036 * pow(h2, 9.0); let d = (s - o - vec2f(hash21(id + seed + 43.0), h3)) * km; let rr = max(vec2f(r), foot);
     let fl = 0.72 + 0.28 * sin(u.tim.x * floor(120.0 + 260.0 * h3) + h2 * 40.0);
-    sum += exp(-dot(d / rr, d / rr) * 1.6) * (r * r) / (rr.x * rr.y) * fl * (0.3 + 2.4 * h2 * h2);
+    sum += exp(-dot(d / rr, d / rr) * 1.6) * (r * r) / (rr.x * rr.y) * fl * (0.25 + 1.6 * h2 * h2);
   } }
   return sum;
 }
@@ -49,8 +49,8 @@ struct O { @location(0) c: vec4f, @location(1) d: vec4f }
   // dark red-brown rock; pale dust and salt in the flats, drifted, thinning where the ground rises
   let drift = k.w + 0.30 * m.y + (k1.w - 0.5) * 0.5 + (k0.x - 0.45) * 0.9;
   let flat_ = (1.0 - rocky) * smoothstep(1.35, 0.55, alt + k.w * 0.35);
-  var alb = mix(vec3f(0.150, 0.112, 0.120), vec3f(0.098, 0.052, 0.050), rocky);
-  alb = mix(alb, vec3f(0.34, 0.345, 0.40), flat_ * smoothstep(-0.45, 0.65, drift));
+  var alb = mix(vec3f(0.165, 0.112, 0.112), vec3f(0.120, 0.052, 0.045), rocky);
+  alb = mix(alb, vec3f(0.44, 0.45, 0.52), flat_ * smoothstep(-0.45, 0.65, drift));
   alb = mix(alb, vec3f(0.40, 0.40, 0.42), 0.65 * sat(m.w));
   let burnt = burnAt(v.p.z);
   alb = mix(alb, vec3f(0.050, 0.042, 0.042), max(sat(scar.z), 0.62 * smoothstep(0.02, 0.35, burnt))); alb = mix(alb, vec3f(0.20, 0.185, 0.185), 0.55 * sat(scar.w));
@@ -61,7 +61,7 @@ struct O { @location(0) c: vec4f, @location(1) d: vec4f }
   let ao = mix(1.0, m.z, 0.85);
   var c = alb * ((u.keyC.rgb * sun * u.lit.x * (0.35 + 0.65 * sat(a0.w)) + a0.rgb * 0.30 * ao) + u.amb.rgb * u.lit.y * ao * (0.55 + 0.45 * n.y));
   // the dusty flats shine a little where they face the horizon
-  let fr = pow(1.0 - max(dot(-rd, n), 0.0), 4.0) * flat_;
+  let fr = pow(1.0 - sat(dot(-rd, n)), 4.0) * flat_;
   c += (u.hazC.rgb * 0.5 + u.amb.rgb * 0.5) * fr * u.lit.z;
   for (var i = 0u; i < u32(u.num.x) && i < 48u; i++) {
     let L = lights[i]; let w = L.p.xyz - v.p; let r2 = dot(w, w);
@@ -73,18 +73,23 @@ struct O { @location(0) c: vec4f, @location(1) d: vec4f }
     var sh = 1.0; let st = min(r, 12.0) / 5.0;
     for (var j = 1; j < 5; j++) { let s = v.p + wd * (st * f32(j)); sh = min(sh, sat(0.5 + (altitude(s) - heightAt(s.xz, 2.0) + 0.03) * 3.0 / (st * f32(j) * 0.12 + 0.25))); if (sh < 0.01) { break; } }
     let a = 0.10; let dd = nh * nh * (a - 1.0) + 1.0;
-    let spec = a / (3.1416 * dd * dd) * 0.05 * (0.2 + 0.8 * pow(1.0 - max(dot(hv, wd), 0.0), 3.0)) * flat_ * 6.0;
+    let spec = a / (3.1416 * dd * dd) * 0.05 * (0.2 + 0.8 * pow(1.0 - sat(dot(hv, wd)), 3.0)) * flat_ * 6.0;
     c += I * sh * (alb * nl + spec * nl);
   }
   // heat: crater floors, ember rivers in the valleys, scattered fires
-  c += vec3f(1.0, 0.27, 0.050) * scar.y * scar.y * 7.0 + vec3f(1.0, 0.11, 0.016) * scar.y * 0.8;
+  let pool = scar.y * (1.0 - smoothstep(0.22, 0.60, length(vec2f(gr, ga)))); // it lies on the floor and runs off the walls
+  c += vec3f(1.0, 0.27, 0.050) * pool * pool * 7.0 + vec3f(1.0, 0.11, 0.016) * pool * 0.8;
   if (burnt > 0.003) {
     let cl1 = textureSampleLevel(tNoise, sRep, vec3f(v.p.xz * u.n2.x + vec2f(0.0, u.n2.y), 0.21), 0.0); let cl2 = textureSampleLevel(tNoise, sRep, vec3f(v.p.xz * u.n3.x + vec2f(0.0, u.n3.y), 0.77), 0.0);
     let foot = max(fw * 0.65, vec2f(0.004));
-    let cluster = pow(smoothstep(0.46, 0.80, cl1.z * 0.62 + cl2.w * 0.46), 2.0);
-    let f = fires(v.p.xz, foot, 110.0, sat(cluster * 1.6), 1.0) + fires(v.p.xz, foot, 27.0, 0.10 + 0.25 * cluster, 5.0) * 3.0;
-    let river = smoothstep(0.52, 0.95, m.y) * smoothstep(1.7, 0.7, alt) * pow(sat(1.0 - abs(cl2.z - 0.5) * 3.2), 2.0) * smoothstep(0.42, 0.60, cl1.w);
-    c += vec3f(1.0, 0.27, 0.050) * f * 78.0 * pow(burnt, 1.6) * (1.0 - 0.82 * smoothstep(0.25, 0.7, steep)) + vec3f(1.0, 0.17, 0.028) * (river * 2.0 + cluster * 0.08) * burnt * burnt * 3.6;
+    // most of the plain is dark; fire holds on in a few places, densest in their middle
+    let cc = cl1.z * 0.55 + cl2.w * 0.30 + cl2.x * 0.18; let cluster = smoothstep(0.60, 0.80, cc); let level = 1.0 - smoothstep(0.10, 0.34, steep);
+    let f = (fires(v.p.xz, foot, 120.0, cluster * cluster, 1.0) + fires(v.p.xz, foot, 31.0, 0.35 * cluster + 0.012, 5.0) * 5.0) * level;
+    // ember rivers wind over the plains: contours of a slow noise, with side arms, crusted over in places; never thinner than a pixel, only dimmer
+    let v1 = cl2.z + (k0.x - 0.45) * 0.030 + (cl1.x - 0.5) * 0.10; let v2 = cl1.w + (k0.w) * 0.020 + (cl2.x - 0.5) * 0.12; let px = max(fw.x, fw.y); let f1 = px * u.n3.x * 5.0; let f2 = px * u.n2.x * 5.0; let d1 = abs(v1 - 0.5); let d2 = abs(v2 - 0.5);
+    let w1 = max(0.0075, f1 * 0.8); let w2 = max(0.0035, f2 * 0.8); let main_ = exp(-d1 * d1 / (w1 * w1)) * 0.0075 / w1; let arm = exp(-d2 * d2 / (w2 * w2)) * 0.0035 / w2 * smoothstep(0.10, 0.02, d1);
+    let river = (main_ + 0.8 * arm) * smoothstep(1.7, 1.0, alt) * smoothstep(0.42, 0.62, cl1.z * 0.6 + cl1.x * 0.4) * (0.12 + 1.5 * smoothstep(0.30, 0.70, k1.x)) + 0.05 * exp(-d1 * d1 * 900.0) * smoothstep(1.7, 1.0, alt) * smoothstep(0.42, 0.62, cl1.z * 0.6 + cl1.x * 0.4);
+    c += vec3f(1.0, 0.27, 0.050) * f * 120.0 * pow(burnt, 1.15) + vec3f(1.0, 0.17, 0.028) * cluster * 0.45 * level * pow(burnt, 1.2) + vec3f(1.0, 0.24, 0.042) * river * level * 15.0 * pow(burnt, 1.1);
   }
   let hz = textureSampleLevel(tHaze, sCl, vec3f(uv, volW(t)), 0.0); c = c * hz.a + hz.rgb;
   var o: O; o.c = vec4f(c, 1.0); o.d = vec4f(t, 0.0, 0.0, 0.0);

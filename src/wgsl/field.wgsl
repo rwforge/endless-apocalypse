@@ -1,6 +1,6 @@
 // The overcast: roughly the distance in km into the nearest cloud (negative outside), pushed out by round lobes at every scale.
 struct Wx { a: vec4f, b: vec4f }
-const AMP1 = 3.0; const AMP2 = 0.90; const AMP3 = 0.27;
+const AMP1 = 3.0; const AMP2 = 0.66; const AMP3 = 0.20;
 fn wxAt(q: vec3f) -> Wx { return wxBlur(q, 0.0); }
 fn wxBlur(q: vec3f, blur: f32) -> Wx {
   // wind shear, and a slow winding with height, so the flat map never stands up as curtains
@@ -26,7 +26,8 @@ fn carve(p: vec3f, d0: f32) -> f32 { // wells
     let a = u.openA[i]; let b = u.openB[i]; if (b.z <= 0.0) { continue; }
     let v = p - camPos(); let l = length(v); let o = vec2f((v.x * a.x - v.z * a.y) / l, v.y / l - a.z);
     let n = textureSampleLevel(tNoise, sRep, vec3f(o.x * 0.9, o.y * 1.5 + a.w, u.n2.y * 0.5 + b.w), 1.0);
-    let q = length(o / b.xy); d = min(d, (q - b.z * (0.62 + 0.85 * n.z + 0.35 * (n.w - 0.5))) * min(b.x, b.y) * l * 0.42);
+    let low = select(1.0, 0.80, o.y < 0.0); let n2 = textureSampleLevel(tNoise, sRep, vec3f(o.x * 3.6, o.y * 7.0 + a.w, u.n2.y + b.w), 0.0);
+    let q = length(o / vec2f(b.x, b.y * low)); d = min(d, (q - b.z * (0.60 + 0.75 * n.z + 0.35 * (n.w - 0.5) + 0.85 * (n2.w - 0.5))) * min(b.x, b.y) * l * 0.42);
   }
   return d;
 }
@@ -53,7 +54,7 @@ fn fieldFine(p: vec3f, w: Wx, foot: f32) -> vec4f {
   let n = lobeAt(p, alt, foot);
   var e = d + amp1(w, n, d);
   if (e < -AMP2 * 0.6 - 0.1) { return vec4f(e + AMP2 * 0.6, 0.0, 0.0, 1.0); }
-  let wisp = 0.18 + 0.74 * smoothstep(0.45, 0.65, n.w);
+  let wisp = 0.34 + 0.62 * smoothstep(0.42, 0.62, n.w);
   let q = vec3f(p.x, alt, p.z) + (n.zwy - 0.5) * vec3f(0.6, 0.35, 0.6); var cav = 0.35 + 0.65 * smoothstep(0.20, 0.80, n.x);
   if (foot < 0.35) {
     let m = textureSampleLevel(tNoise, sRep, q * u.n3.x + vec3f(0.0, u.n3.z, u.n3.y), log2(max(foot * u.n3.x * 128.0, 1.0)));
@@ -65,5 +66,5 @@ fn fieldFine(p: vec3f, w: Wx, foot: f32) -> vec4f {
       cav *= mix(1.0, 0.45 + 0.55 * smoothstep(0.18, 0.78, o.x), sat(2.0 - foot / 0.025));
     }
   }
-  return vec4f(e, wisp, 1.0, mix(cav, 0.8, 0.5 * wisp));
+  return vec4f(e, wisp, 1.0, mix(cav, 0.8, 0.30 + 0.45 * wisp));
 }

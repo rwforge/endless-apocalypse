@@ -15,6 +15,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let a0 = textureLoad(tA0, c, 0); let a1 = textureLoad(tA1, c, 0);
     let b0 = textureLoad(tB0, c, 0); let b1 = textureLoad(tB1, c, 0);
     var dens = u.haz.x * exp(-max(alt, 0.0) / u.haz.y) + u.haz.w * exp(-max(alt, 0.0) / 14.0);
+    dens += 0.012 * smoothstep(75.0, 135.0, t) * exp(-max(alt, 0.0) / 7.0);
     // torn veils between the decks: too thin and soft for the cloud march, so they live in the air
     if (alt > 2.5 && alt < 17.0 && t < 170.0) {
       let q = vec3f(p.x, alt * 1.7, p.z);

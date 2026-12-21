@@ -20,14 +20,15 @@ fn moonDisc(rd: vec3f) -> vec4f { // rgb, coverage
   // ember veins, more of them as the shell weakens
   let vein = pow(sat(1.0 - abs(b.z - 0.5) * 9.0), 3.0) * smoothstep(0.50 - 0.25 * crack, 0.72, a.w);
   let em = textureSampleLevel(tNoise, sRep, s * 14.0 + d.zwz * 0.12, 0.0); let ember = pow(sat(1.0 - abs(em.z - 0.5) * 7.0), 3.0) * smoothstep(0.42, 0.66, d.w) * smoothstep(0.35, 0.65, a.z);
-  // the shell breaks into plates; the gaps widen and show the fire inside
-  let w1 = vor(n * 3.1 + (b.xyz - 0.5) * 1.1 + (a.xyz - 0.5) * 1.6); let w2 = vor(n * 8.0 + 5.0 + (d.xyz - 0.5) * 0.9);
-  let go = smoothstep(0.0, 1.0, crack * 1.7 - w1.y * 0.7);
-  let gap = go * (smoothstep(0.03 + 0.17 * crack * (0.4 + a.w), 0.0, w1.x) + 0.45 * smoothstep(0.02 + 0.09 * crack, 0.0, w2.x) * smoothstep(0.35, 0.9, crack) * smoothstep(0.42, 0.62, a.z));
-  let lostPlate = smoothstep(0.72, 1.0, crack) * step(w1.y, 0.16);
-  let fire = sat(gap + lostPlate * (0.55 + 0.45 * d.x));
+  // the shell breaks into plates that shrink over the fire inside; where it is weakest they are gone first
+  let w1 = vor(n * 3.4 + (b.xyz - 0.5) * 0.55 + (d.xyz - 0.5) * 0.22); let w2 = vor(n * 9.0 + 5.0 + (d.xyz - 0.5) * 0.6);
+  let weak = sat(crack * 1.55 - 0.55 * w1.y); let wide = weak * (0.05 + 0.42 * weak * smoothstep(0.32, 0.68, a.w));
+  let edge = w1.x + (d.x - 0.5) * 0.10; let gap = smoothstep(wide, wide * 0.6 - 0.004, edge) * step(0.01, weak); let chip = smoothstep(0.05 * weak, 0.0, w2.x) * smoothstep(0.35, 0.9, weak);
+  let fire = max(gap, chip * 0.6); let tone = 0.45 + 0.8 * w1.y; let warm_ = smoothstep(wide + 0.16, wide, edge) * weak;
   let limb = pow(1.0 - z, 3.2) * (0.35 + 0.9 * sat(dot(k / max(m, 1e-3), normalize(vec2f(0.55, -0.80))) * 0.8 + 0.35));
-  var o = vec3f(1.0, 0.135, 0.060) * crust * (0.50 + 0.55 * crack) + vec3f(1.0, 0.36, 0.10) * (vein * 1.7 + ember * 1.5 + limb * 7.0) + mix(vec3f(1.0, 0.26, 0.05), vec3f(1.0, 0.50, 0.17), fire) * fire * (4.6 + 3.2 * crack) * (0.55 + 0.9 * d.x);
+  let seethe = 0.35 + 1.1 * d.x * (0.4 + b.x); // the fire inside is not even
+  var o = vec3f(1.0, 0.135, 0.060) * crust * mix(0.50, 0.30 * tone, crack) + vec3f(1.0, 0.30, 0.08) * (vein * 1.7 * (1.0 - crack) + ember * mix(1.5, 0.5, crack) + limb * mix(8.5, 5.0, crack)) + vec3f(1.0, 0.16, 0.03) * warm_ * 0.9;
+  o = mix(o, vec3f(1.0, 0.27 + 0.13 * d.x, 0.045 + 0.05 * d.x) * (3.0 + 3.6 * crack) * seethe, fire);
   // discharges: the one cold accent, a few jagged veins round a spot low on the disc
   let q = k - vec2f(-0.12, -0.40); let jr = length(q); let tick = floor(u.tim.w * 7.0);
   let bv = vor(vec3f(q * 7.0, 3.0) + (b.xyz - 0.5) * 1.4 + vec3f(0.0, 0.0, floor(tick * 0.25) * 1.7)); let alive = step(0.40, hash21(vec2f(floor(bv.y * 97.0), tick)));
@@ -52,11 +53,33 @@ fn sky(rd: vec3f) -> vec3f {
   let el = rd.y; var c = u.skyC.rgb * (0.40 + 0.60 * smoothstep(-0.12, 0.35, el));
   let hc = textureSampleLevel(tNoise, sRep, vec3f(rd.x * 1.3, rd.y * 5.0, u.n2.y + 0.3) + 0.1, 0.0); c *= 0.35 + 1.3 * smoothstep(0.30, 0.75, hc.z * 0.6 + hc.w * 0.4); // high thin cloud
   let m = moonDisc(rd); c = mix(c, m.rgb, m.a);
+  // pieces of the shell: dark ones drifting off all round, burning ones falling below it, each under its own trail
+  if (u.mstat.x > 0.2) {
+    let e1 = normalize(cross(vec3f(0.0, 1.0, 0.0), u.moon.xyz)); let e2 = cross(u.moon.xyz, e1); let k = vec2f(dot(rd, e1), dot(rd, e2)) / sin(u.moon.w); let kl = length(k); let go = (u.mstat.x - 0.2) / 0.72;
+    if (kl < 3.4 && dot(rd, u.moon.xyz) > 0.0) {
+      let nz = textureSampleLevel(tNoise, sRep, vec3f(k * 1.1, 0.7), 0.0);
+      if (kl < 2.0) {
+        let q = k / (1.0 + 0.45 * go) + vec2f(0.0, 0.08 * go * go) + (nz.zw - 0.5) * 0.10; let v1 = vor(vec3f(q * 6.0, 1.5)); let v2 = vor(vec3f(q * 12.0, 4.5)); let ql = length(q);
+        let far = smoothstep(0.80, 1.0, ql) * smoothstep(1.55, 1.0, ql) * go; let s1 = 0.42 * fract(v1.y * 7.0) * far; let s2 = 0.40 * fract(v2.y * 9.0) * far;
+        let m1 = smoothstep(s1, s1 - 0.05, v1.z) * step(0.45, v1.y); let m2 = smoothstep(s2, s2 - 0.07, v2.z) * step(0.45, v2.y);
+        c = mix(c, vec3f(0.050, 0.010, 0.008) + vec3f(1.0, 0.20, 0.04) * smoothstep(s1 - 0.12, s1, v1.z) * 0.9, max(m1, m2 * 0.9));
+      }
+      let tick = u.tim.w * 0.055;
+      for (var i = -1.0; i <= 1.0; i += 1.0) { for (var j = 0.0; j < 2.0; j += 1.0) {
+        let col = floor(k.x * 5.0) + i; let h = hash21(vec2f(col, 3.0 + j * 9.0)); let h2_ = hash21(vec2f(col, 70.0 + j * 9.0)); let run = tick * (0.7 + 0.6 * h2_) + h; let f = fract(run); let hh = hash21(vec2f(col + 40.0, floor(run) + j * 9.0));
+        let x0 = (col + 0.15 + 0.7 * hh) / 5.0; if (abs(x0) > 1.25 || hh > 0.72 * go) { continue; }
+        let y0 = -0.55 - 2.6 * f * (0.5 + 0.5 * f); let size = 0.018 + 0.045 * hh * hh; let dx = k.x - x0 * (1.0 + 0.10 * f) + (nz.x - 0.5) * 0.10 * smoothstep(0.0, 0.6, k.y - y0); let dy = k.y - y0;
+        let tail = 0.35 + 0.8 * h2_; let up_ = dy / tail; let show = smoothstep(0.0, 0.12, f) * smoothstep(1.0, 0.75, f) * smoothstep(0.9, 1.05, kl);
+        if (up_ > -0.2 && up_ < 1.0) { let wd = size * (1.0 + 0.8 * up_); let torn = smoothstep(0.25, 0.75, textureSampleLevel(tNoise, sRep, vec3f(k.x * 7.0, (k.y - y0) * 2.6, h * 9.0), 0.0).x + 0.45 * (1.0 - up_)); c += vec3f(1.0, 0.24, 0.045) * exp(-dx * dx / (wd * wd)) * torn * smoothstep(-0.02, 0.05, up_) * pow(1.0 - max(up_, 0.0), 1.5) * 2.6 * show; }
+        let rock = smoothstep(1.0, 0.75, length(vec2f(dx, dy * 0.8)) / size + (nz.y - 0.5) * 0.9); c = mix(c, vec3f(0.06, 0.013, 0.010), rock * show);
+      } }
+    }
+  }
   let g = acos(clamp(dot(rd, u.moon.xyz), -1.0, 1.0)) - u.moon.w;
-  c += u.moonC.rgb * (0.40 * exp(-max(g, 0.0) * 22.0) + 0.16 * exp(-max(g, 0.0) * 5.0)) * (1.0 - m.a);
+  c += u.moonC.rgb * (0.40 * exp(-max(g, 0.0) * 22.0) + 0.16 * exp(-max(g, 0.0) * 5.0) + u.mstat.x * (1.8 * exp(-max(g, 0.0) * 40.0) + 0.5 * exp(-max(g, 0.0) * 9.0))) * (1.0 - m.a);
   for (var i = 0; i < 3; i++) {
     let q = u.ring[i]; if (q.w <= 0.0) { continue; }
-    let t = toShell(camPos(), rd, 35.0); let p = camPos() + rd * t; let x = (p.xz - q.xy) / q.z; if (dot(x, x) > 1.2) { continue; }
+    let t = toShell(camPos(), rd, 28.0); let p = camPos() + rd * t; let x = (p.xz - q.xy) / q.z; if (dot(x, x) > 1.2) { continue; }
     let fl = 0.70 + 0.30 * sin(u.tim.w * 23.0 + q.x) * sin(u.tim.w * 37.0);
     c += mix(vec3f(0.30, 0.30, 1.0), vec3f(0.62, 0.78, 1.0), sat(ringLight(x, u.ringB[i].x, q.w) * 0.12)) * ringLight(x, u.ringB[i].x, q.w) * q.w * fl * 2.4;
   }

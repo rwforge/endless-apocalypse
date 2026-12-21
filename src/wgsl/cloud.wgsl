@@ -19,11 +19,11 @@ fn gather(ro: vec3f, rd: vec3f, tEnd: f32) {
       let hl = wmax / sqrt(den) * 1.2; let t1 = min(tc + hl, tEnd); if (tc - hl >= t1) { continue; }
       if (pn < 7) { pid[pn] = i; p0[pn] = max(tc - hl, 0.1); p1[pn] = t1; pn++; } continue;
     }
-    let B = R * (2.4 + 3.6 * (1.0 - exp(-P.b.x / 11.0))); let o = P.a.xz - ro.xz;
+    let B = P.c.z; let o = P.a.xz - ro.xz;
     let m = dot(o, d); let k = B * B - (dot(o, o) - m * m); if (k <= 0.0) { continue; }
     let s = sqrt(k); let t0 = max(m - s, 0.1) / hd; var t1 = min((m + s) / hd, tEnd); if (t1 <= t0) { continue; }
     // above the cap or under the ground all the way: not met
-    let a0 = altitude(ro + rd * t0); let a1 = altitude(ro + rd * t1); let top = max(P.b.z * (1.0 - exp(-P.b.x / 2.2)) * exp(-P.b.x / 11.0), R * 4.2) + R * 1.4;
+    let a0 = altitude(ro + rd * t0); let a1 = altitude(ro + rd * t1); let top = P.c.y;
     if (min(a0, a1) > top) { continue; }
     if (pn < 7) { pid[pn] = i; p0[pn] = t0; p1[pn] = t1; pn++; }
   }
@@ -80,8 +80,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         if (trail) { ta = max(trailAt(p + da * R * 0.15, P, 0.05).x, 0.0) * 14.0 / R; tb = max(trailAt(p + db * R * 0.15, P, 0.05).x, 0.0) * 14.0 / R; }
         else if (T > 0.25) { ta = max(plumeAt(p + da * k * 0.5, P, 0.2 * R, false).x, 0.0) * 9.0 / R + max(plumeAt(p + da * k * 1.6, P, 0.3 * R, false).x, 0.0) * 6.0 / R;
                         tb = max(plumeAt(p + db * k * 0.5, P, 0.2 * R, false).x, 0.0) * 9.0 / R + max(plumeAt(p + db * k * 1.6, P, 0.3 * R, false).x, 0.0) * 6.0 / R; }
-        let cav = 0.08 + 1.15 * pl.v.z * pl.v.z; let dust = select(vec3f(0.56, 0.39, 0.30), vec3f(0.17, 0.14, 0.145), trail);
-        var S = dust * (lit(a0, a1, ta, rd, 0.45, cav) + lit(b0, b1, tb, rd, 0.45, cav) * 0.80 + (u.amb.rgb + u.bou.rgb) * cav * exp(-1.5 * max(e / R, 0.0)));
+        let cav = 0.08 + 1.15 * pl.v.z * pl.v.z; let dust = select(mix(vec3f(0.56, 0.38, 0.28), vec3f(0.24, 0.19, 0.18), smoothstep(8.0, 34.0, P.b.x)), vec3f(0.15, 0.125, 0.13), trail);
+        var S = dust * (lit(a0, a1, ta, rd, 0.45, cav) + lit(b0, b1, tb, rd, 0.45, cav * 0.55) * 1.05 + (u.amb.rgb + u.bou.rgb) * cav * exp(-1.5 * max(e / R, 0.0)));
         S += fireColour(heat * 0.95) * heat * heat * 26.0 + fireColour(0.1) * heat * 0.9;
         let hz = textureSampleLevel(tHaze, sCl, q, 0.0);
         L += T * a * (S * hz.a + hz.rgb); ds += T * a * t; ws += T * a; T *= 1.0 - a;
@@ -95,7 +95,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
       let a0 = textureSampleLevel(tA0, sCl, q, 0.0); let a1 = textureSampleLevel(tA1, sCl, q, 0.0);
       let b0 = textureSampleLevel(tB0, sCl, q, 0.0); let b1 = textureSampleLevel(tB1, sCl, q, 0.0);
       let k = max(1.0, foot * 22.0); let f2 = foot * 1.3 + 0.004;
-      var S = vec3f(0.0); let cav = 0.22 + 1.05 * fe.w * fe.w + 0.10 * fe.w; // spread light dies in the creases
+      var S = vec3f(0.0); let cav = 0.10 + 1.15 * fe.w * fe.w + 0.06 * fe.w; // spread light dies in the creases
       let la = dot(a0.rgb, LUM); let lb = dot(b0.rgb, LUM);
       if (la > 2e-5) {
         let da = a1.xyz / max(length(a1.xyz), 1e-3); var tau = 0.0; var s0 = 0.0;
@@ -119,6 +119,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     t += st;
   }
   if (T < 0.02) { L /= 1.0 - T; T = 0.0; }
+  if (!(dot(L, L) < 1e8)) { L = vec3f(0.0); }
   textureStore(oCloud, id.xy, vec4f(L, T));
   textureStore(oCDist, id.xy, vec4f(select(tEnd, ds / max(ws, 1e-4), ws > 0.01), tEnd, 0.0, 0.0));
 }
