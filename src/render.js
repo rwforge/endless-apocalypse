@@ -159,7 +159,7 @@ function draw(t) {
   r.setBindGroup(0, commonBG); r.setPipeline(P.compose.pipe); r.setBindGroup(1, bindGroup(P.compose, 'c' + a, { tCl: cl, tLandC: land })); r.draw(3);
   if (S.nM) { r.setPipeline(P.meteor.pipe); r.setBindGroup(1, bindGroup(P.meteor, 'm' + a, { tCl: cl })); r.draw(4, S.nM); }
   if (S.nP) { r.setPipeline(P.arcs.pipe); r.setBindGroup(1, bindGroup(P.arcs, 'e' + a, { tCl: cl })); r.draw(26, S.nP * 30);
-    r.setPipeline(P.sparks.pipe); r.setBindGroup(1, bindGroup(P.sparks, 's' + a, { tCl: cl })); r.draw(4, S.nP * 900); }
+    r.setPipeline(P.sparks.pipe); r.setBindGroup(1, bindGroup(P.sparks, 's' + a, { tCl: cl })); r.draw(4, S.nP * 1300); }
   r.end();
   const nb = tier.bloom;
   for (let i = 0; i < nb; i++) { r = e.beginRenderPass({ colorAttachments: [att(G['bl' + i])], timestampWrites: i ? undefined : tsw(6) }); r.setBindGroup(0, commonBG); r.setPipeline(P.down.pipe); r.setBindGroup(1, bindGroup(P.down, i, { tIn: i ? 'bl' + (i - 1) : 'hdr' })); r.draw(3); r.end(); }

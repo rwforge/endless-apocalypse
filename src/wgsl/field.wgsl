@@ -14,8 +14,9 @@ fn shapeAt(w: Wx, alt: f32) -> f32 { // sheets that thin out towards their edges
   let low = 19.2 - th * (3.0 - 1.7 * w.a.z - 0.9 * w.b.x); let top = 19.2 + th * 2.6;
   return min(alt - low, top - alt) * 0.75;
 }
+var<private> veil: f32 = 0.0; // 1 next to an opening: cloud there is thin and torn
 fn carve(p: vec3f, d0: f32) -> f32 { // wells
-  var d = d0;
+  var d = d0; veil = 0.0;
   for (var i = 0u; i < u32(u.num.y) && i < 8u; i++) {
     let a = u.holeA[i]; let b = u.holeB[i];
     let ab = b.xyz - a.xyz; let k = clamp(dot(p - a.xyz, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
@@ -27,7 +28,7 @@ fn carve(p: vec3f, d0: f32) -> f32 { // wells
     let v = p - camPos(); let l = length(v); let o = vec2f((v.x * a.x - v.z * a.y) / l, v.y / l - a.z);
     let n = textureSampleLevel(tNoise, sRep, vec3f(o.x * 0.9, o.y * 1.5 + a.w, u.n2.y * 0.5 + b.w), 1.0);
     let low = select(1.0, 0.80, o.y < 0.0); let n2 = textureSampleLevel(tNoise, sRep, vec3f(o.x * 3.6, o.y * 7.0 + a.w, u.n2.y + b.w), 0.0);
-    let q = length(o / vec2f(b.x, b.y * low)); d = min(d, (q - b.z * (0.60 + 0.75 * n.z + 0.35 * (n.w - 0.5) + 0.85 * (n2.w - 0.5))) * min(b.x, b.y) * l * 0.42);
+    let q = length(o / vec2f(b.x, b.y * low)); let od = (q - b.z * (0.60 + 0.75 * n.z + 0.35 * (n.w - 0.5) + 0.50 * (n2.w - 0.5))) * min(b.x, b.y) * l * 0.42; d = min(d, od); veil = max(veil, b.z * smoothstep(3.4, 0.4, od));
   }
   return d;
 }
@@ -54,7 +55,7 @@ fn fieldFine(p: vec3f, w: Wx, foot: f32) -> vec4f {
   let n = lobeAt(p, alt, foot);
   var e = d + amp1(w, n, d);
   if (e < -AMP2 * 0.6 - 0.1) { return vec4f(e + AMP2 * 0.6, 0.0, 0.0, 1.0); }
-  let wisp = 0.34 + 0.62 * smoothstep(0.42, 0.62, n.w);
+  let wisp = mix(0.34 + 0.62 * smoothstep(0.42, 0.62, n.w), 1.35, veil * (0.35 + 0.65 * smoothstep(0.35, 0.65, n.w)));
   let q = vec3f(p.x, alt, p.z) + (n.zwy - 0.5) * vec3f(0.6, 0.35, 0.6); var cav = 0.35 + 0.65 * smoothstep(0.20, 0.80, n.x);
   if (foot < 0.35) {
     let m = textureSampleLevel(tNoise, sRep, q * u.n3.x + vec3f(0.0, u.n3.z, u.n3.y), log2(max(foot * u.n3.x * 128.0, 1.0)));
@@ -66,5 +67,5 @@ fn fieldFine(p: vec3f, w: Wx, foot: f32) -> vec4f {
       cav *= mix(1.0, 0.45 + 0.55 * smoothstep(0.18, 0.78, o.x), sat(2.0 - foot / 0.025));
     }
   }
-  return vec4f(e, wisp, 1.0, mix(cav, 0.8, 0.30 + 0.45 * wisp));
+  return vec4f(e, wisp, 1.0, mix(cav, 0.8, 0.30 + 0.45 * min(wisp, 1.0)));
 }

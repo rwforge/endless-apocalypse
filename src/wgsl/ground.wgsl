@@ -37,23 +37,23 @@ struct O { @location(0) c: vec4f, @location(1) d: vec4f }
   let fw = abs(dpdx(v.p.xz)) + abs(dpdy(v.p.xz));
   let near = 1.0 - smoothstep(30.0, 110.0, t);
   let g0 = unlay(l.yz); let steep = length(g0);
-  let rocky = smoothstep(0.08, 0.46, steep + (k.x - 0.45) * 0.42 + 0.12 * m.x);
+  let rocky = smoothstep(0.08, 0.46, steep * (0.45 + 0.55 * smoothstep(0.7, 1.5, l.x)) + (k.x - 0.45) * 0.42 + 0.12 * m.x);
   // new craters: height differences in the map give their slopes
   let sc = scarUV(v.p.xz); let sz = 1.0 / vec2f(textureDimensions(tScar)); let scar = textureSampleLevel(tScar, sCl, sc, 0.0);
   let rr = length(v.p.xz - vec2f(u.cam.x, 0.0)); let er = (v.p.xz - vec2f(u.cam.x, 0.0)) / rr; let ea = vec2f(er.y, -er.x);
   let ga = (textureSampleLevel(tScar, sCl, sc + vec2f(sz.x, 0.0), 0.0).x - textureSampleLevel(tScar, sCl, sc - vec2f(sz.x, 0.0), 0.0).x) / (4.0 * sz.x * azSpan() * rr);
   let gr = (textureSampleLevel(tScar, sCl, sc + vec2f(0.0, sz.y), 0.0).x - textureSampleLevel(tScar, sCl, sc - vec2f(0.0, sz.y), 0.0).x) / (2.0 * sz.y * log(RF / RN) * rr);
   // layers in the rock: shelves and small cliffs, bent and broken, so slopes are not smooth folds
-  let bed = l.x * 7.0 + (k0.x - 0.45) * 1.6 + m.x * 0.8 + (k0.w) * 0.9; let ledge = abs(fract(bed) - 0.5) * 2.0; let layer = fract(sin(floor(bed) * 12.99) * 437.6);
-  let g = g0 * mix(1.0, 0.45 + 1.25 * smoothstep(0.25, 0.75, ledge), rocky * near) + unlay(k.yz) * near * (0.022 + 0.20 * rocky) + er * gr + ea * ga;
+  let bed = l.x * 3.1 + (k0.x - 0.45) * 2.6 + m.x * 1.7 + k0.w * 1.6 + m.w; let layer = fract(sin(floor(bed) * 12.99) * 437.6); let ledge = mix(0.5, abs(fract(bed) - 0.5) * 2.0, smoothstep(0.35, 0.8, layer)); // only some layers stand out
+  let g = g0 * mix(1.0, 0.62 + 0.76 * smoothstep(0.15, 0.85, ledge), rocky * near) + unlay(k.yz) * near * (0.022 + 0.20 * rocky) + er * gr + ea * ga;
   let up = upAt(v.p); let n = normalize(vec3f(-g.x, 1.0, -g.y) + vec3f(up.x, 0.0, up.z));
   let alt = l.x;
   // dark red-brown rock; pale dust and salt in the flats, drifted, thinning where the ground rises
   let drift = k.w + 0.30 * m.y + (k1.w - 0.5) * 0.5 + (k0.x - 0.45) * 0.9;
   let flat_ = (1.0 - rocky) * smoothstep(1.35, 0.55, alt + k.w * 0.35);
-  var alb = mix(vec3f(0.165, 0.112, 0.112), vec3f(0.120, 0.052, 0.045), rocky);
+  var alb = mix(vec3f(0.165, 0.118, 0.114), vec3f(0.112, 0.066, 0.057), rocky);
   alb *= mix(1.0, 0.70 + 0.65 * layer, rocky * near);
-  alb = mix(alb, vec3f(0.45, 0.44, 0.49), flat_ * smoothstep(-0.45, 0.65, drift));
+  alb = mix(alb, vec3f(0.45, 0.44, 0.49), flat_ * smoothstep(-0.25, 0.60, drift + (k1.x - 0.45) * 0.9) * (0.62 + 0.75 * k1.x));
   alb = mix(alb, vec3f(0.40, 0.40, 0.42), 0.65 * sat(m.w));
   let burnt = burnAt(v.p.z);
   alb = mix(alb, vec3f(0.050, 0.042, 0.042), max(sat(scar.z), 0.80 * smoothstep(0.02, 0.35, burnt))); alb = mix(alb, vec3f(0.20, 0.185, 0.185), 0.55 * sat(scar.w));

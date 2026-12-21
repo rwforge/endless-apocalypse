@@ -42,11 +42,11 @@ fn plumeAt(p: vec3f, pl: Plume, foot: f32, detail: bool) -> vec4f {
   var heat = smoothstep(-0.05, 0.50, core) * exp(-age / 5.0) * (1.5 + 1.0 * burst); e = max(e, core - 0.05 - age * 0.09);
   if (dc <= 0.12) { // the standing column: torn edges that race upwards, wider towards the top
     let fq = vec3f(q3.x, hr / R - age * 1.15, q3.z); let c1 = textureSampleLevel(tNoise, sRep, fq * vec3f(0.30, 0.13, 0.30) + sd * 3.0, log2(max(foot / R * 0.30 * 128.0, 1.0))); let c2 = textureSampleLevel(tNoise, sRep, fq * vec3f(1.25, 0.55, 1.25) + sd, log2(max(foot / R * 1.25 * 128.0, 1.0)));
-    let yh = y / max(Hf, 0.1); let live = pil * (1.0 - smoothstep(11.0, 18.0, age)); let wide = (0.42 + 0.62 * yh + 0.95 * exp(-y * 1.5)) * mix(0.35, 1.0, live);
-    let co = min(wide - length(q3.xz + (c1.zw - 0.5) * 1.7 * smoothstep(0.0, 4.0, y)) + (c1.x - 0.5) * 0.55 + (c2.x - 0.5) * 0.65, (0.86 - yh) * 2.6 + (c1.w - 0.5) * 1.1 + (c2.w - 0.5) * 0.7) - (1.0 - live) * 0.7;
+    let yh = y / max(Hf, 0.1); let live = pil * (1.0 - smoothstep(11.0, 18.0, age)); let wide = (0.46 + 0.75 * yh + 0.95 * exp(-y * 1.5)) * (1.0 - 0.95 * smoothstep(0.45, 1.20, yh)) * mix(0.35, 1.0, live);
+    let co = min(wide - length(q3.xz + (c1.zw - 0.5) * 1.7 * smoothstep(0.0, 4.0, y)) + (c1.x - 0.5) * 0.65 + (c2.x - 0.5) * (0.65 + 0.7 * yh), (1.10 - yh) * 1.3 + (c1.w - 0.5) * 1.1 + (c2.w - 0.5) * 0.9) - (1.0 - live) * 0.7;
     if (co > -0.1) { heat = max(heat, (0.30 * smoothstep(-0.04, 0.12, co) + 0.80 * smoothstep(0.10, 0.75, co + (c2.x - 0.5) * 0.5)) * (1.12 - 0.60 * yh * yh) * sqrt(live)); e = max(e, co); }
   }
-  heat += (1.0 - cav) * exp(-y * 0.9) * exp(-age / 9.0) * 0.75 * smoothstep(2.4, 0.4, rho);
+  heat += (1.0 - cav) * exp(-y * 0.8) * exp(-age / 10.0) * 1.15 * smoothstep(2.6, 0.4, rho);
   return vec4f(e * R, heat, cav, y);
 }
 fn fireColour(h: f32) -> vec3f { let k = sat(h); return vec3f(1.0, 0.13 + 0.42 * k, 0.020 + 0.17 * k * k); }

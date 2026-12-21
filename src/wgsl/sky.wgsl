@@ -27,7 +27,7 @@ fn moonDisc(rd: vec3f) -> vec4f { // rgb, coverage
   let fire = max(gap, chip * 0.6); let tone = 0.45 + 0.8 * w1.y; let warm_ = smoothstep(wide + 0.16, wide, edge) * weak;
   let limb = pow(1.0 - z, 5.5) * (0.75 + 0.7 * sat(dot(k / max(m, 1e-3), normalize(vec2f(0.55, -0.80))) * 0.8 + 0.35));
   let seethe = 0.16 + 1.25 * d.x * d.x * (0.3 + b.x); // the fire inside is not even
-  var o = vec3f(1.0, 0.135, 0.060) * crust * mix(0.50, 0.30 * tone, crack) + vec3f(1.0, 0.30, 0.08) * (vein * 0.8 * (1.0 - crack) + ember * mix(0.9, 0.4, crack) + limb * mix(8.5, 5.0, crack)) + vec3f(1.0, 0.16, 0.03) * warm_ * 0.9;
+  var o = vec3f(1.0, 0.135, 0.060) * crust * crust * mix(1.05, 0.55 * tone, crack) + vec3f(1.0, 0.30, 0.08) * (vein * 1.5 * (1.0 - crack) + ember * mix(1.6, 0.4, crack) + limb * mix(13.0, 5.0, crack)) + vec3f(1.0, 0.16, 0.03) * warm_ * 0.9;
   o = mix(o, vec3f(1.0, 0.27 + 0.13 * d.x, 0.045 + 0.05 * d.x) * (3.0 + 3.6 * crack) * seethe, fire);
   // discharges: the one cold accent, a few jagged veins round a spot low on the disc
   let q = k - vec2f(-0.12, -0.40); let jr = length(q); let tick = floor(u.tim.w * 2.0);
@@ -38,12 +38,12 @@ fn moonDisc(rd: vec3f) -> vec4f { // rgb, coverage
 }
 // broken concentric rings joined by jagged cracks, like lightning frozen in a sheet
 fn ringLight(x0: vec2f, seed: f32, on: f32) -> f32 {
-  let wn = textureSampleLevel(tNoise, sRep, vec3f(x0 * 0.42, seed), 0.0); let wm = textureSampleLevel(tNoise, sRep, vec3f(x0 * 1.7, seed + 0.4), 0.0); let x = x0 + (wn.zw - 0.5) * 0.13 + (wm.zw - 0.5) * 0.050; let patchy = smoothstep(0.34, 0.62, wn.x * 0.5 + wm.w * 0.5);
+  let wn = textureSampleLevel(tNoise, sRep, vec3f(x0 * 0.42, seed), 0.0); let wm = textureSampleLevel(tNoise, sRep, vec3f(x0 * 1.7, seed + 0.4), 0.0); let x = x0 + (wn.zw - 0.5) * 0.20 + (wm.zw - 0.5) * 0.065; let patchy = smoothstep(0.34, 0.62, wn.x * 0.5 + wm.w * 0.5);
   let r = length(x); let an = atan2(x.y, x.x) / 6.2831853 + 0.5; var g = 0.0;
   for (var i = 0; i < 4; i++) {
     let f = f32(i); let R = 0.20 + 0.235 * f + 0.02 * sin(f * 5.0 + seed); let ns = 14.0 + 12.0 * f; let st = floor(an * ns); let h = hash21(vec2f(st, f * 7.0 + seed)); let h2 = hash21(vec2f(st, f * 7.0 + seed + 50.0));
-    let d = abs(r - R - (floor(h2 * 3.0) - 1.0) * 0.022 * step(1.0, f)); let live = step(h, 0.55 + 0.33 * on);
-    g += live * (0.0042 / (d + 0.0036) + 0.10 * exp(-d * 30.0)) * (0.35 + 1.1 * h2) * smoothstep(on * 1.3, on * 1.3 - 0.25, R);
+    let d = abs(r - R - (floor(h2 * 3.0) - 1.0) * 0.022 * step(1.0, f)); let live = step(h, 0.38 + 0.26 * on);
+    g += (live * (0.0042 / (d + 0.0036)) * smoothstep(0.10, 0.02, d) * (0.35 + 1.1 * h2) + 0.060 * patchy * exp(-abs(r - R) * 16.0)) * smoothstep(on * 1.3, on * 1.3 - 0.25, R);
     let na = 6.0 + 5.0 * f; let sr = floor(r * 34.0); let ha = hash21(vec2f(sr, f * 3.0 + seed + 9.0)); let fa = an * na + (ha - 0.5) * 0.22; let ha2 = hash21(vec2f(floor(fa), f + seed + 21.0));
     let da = abs(fract(fa) - 0.5) / na * 6.2831853 * r; g += step(ha2, 0.55 * on) * (0.0018 / (da + 0.0030)) * smoothstep(0.012, 0.0, abs(r - R - 0.118) - 0.105) * 0.8;
   }
@@ -76,7 +76,7 @@ fn sky(rd: vec3f) -> vec3f {
     }
   }
   let g = acos(clamp(dot(rd, u.moon.xyz), -1.0, 1.0)) - u.moon.w;
-  c += u.moonC.rgb * (0.40 * exp(-max(g, 0.0) * 22.0) + 0.16 * exp(-max(g, 0.0) * 5.0) + u.mstat.x * (1.8 * exp(-max(g, 0.0) * 40.0) + 0.5 * exp(-max(g, 0.0) * 9.0))) * (1.0 - m.a);
+  c += u.moonC.rgb * (0.22 * exp(-max(g, 0.0) * 26.0) + 0.05 * exp(-max(g, 0.0) * 5.0) + u.mstat.x * (1.1 * exp(-max(g, 0.0) * 40.0) + 0.26 * exp(-max(g, 0.0) * 9.0))) * (1.0 - m.a);
   for (var i = 0; i < 3; i++) {
     let q = u.ring[i]; if (q.w <= 0.0) { continue; }
     // a disc leaning towards us, so its circles show; 29 km up, as RING_ALT in scene.js

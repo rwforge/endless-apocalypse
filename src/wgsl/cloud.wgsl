@@ -9,7 +9,7 @@ fn lit(m: vec4f, v: vec4f, tau: f32, rd: vec3f, g: f32, cav: f32) -> vec3f {
 // dust is denser than cloud: what faces the light burns, what turns away goes dark
 fn litDust(m: vec4f, v: vec4f, tau: f32, rd: vec3f, cav: f32) -> vec3f {
   let c = dot(rd, v.xyz); let ph = 0.62 * hg(c, 0.5) + 0.38 * hg(c, -0.18);
-  return m.rgb * (m.w * ph * exp(-tau) * 1.7 * mix(1.0, cav, 0.35) + (0.62 * exp(-0.65 * tau) + 0.10 * exp(-0.08 * tau)) * cav);
+  return m.rgb * (m.w * ph * exp(-tau) * 1.7 * mix(1.0, cav, 0.35) + (0.40 * exp(-0.75 * tau) + 0.055 * exp(-0.08 * tau)) * cav);
 }
 // the plumes a ray can meet, with where it enters and leaves their surroundings
 var<private> pn: i32 = 0; var<private> pid: array<u32, 7>; var<private> p0: array<f32, 7>; var<private> p1: array<f32, 7>;
@@ -85,7 +85,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         if (trail) { ta = max(trailAt(p + da * R * 0.15, P, 0.05).x, 0.0) * 14.0 / R; tb = max(trailAt(p + db * R * 0.15, P, 0.05).x, 0.0) * 14.0 / R; }
         else if (T > 0.25) { ta = max(plumeAt(p + da * k * 0.5, P, 0.2 * R, false).x, 0.0) * 9.0 / R + max(plumeAt(p + da * k * 1.6, P, 0.3 * R, false).x, 0.0) * 6.0 / R;
                         tb = max(plumeAt(p + db * k * 0.5, P, 0.2 * R, false).x, 0.0) * 9.0 / R + max(plumeAt(p + db * k * 1.6, P, 0.3 * R, false).x, 0.0) * 6.0 / R; }
-        let cav = 0.08 + 1.15 * pl.v.z * pl.v.z; let dust = select(mix(vec3f(0.56, 0.38, 0.28), vec3f(0.24, 0.19, 0.18), smoothstep(8.0, 34.0, P.b.x)), vec3f(0.15, 0.125, 0.13), trail);
+        let cav = 0.03 + 1.30 * pl.v.z * pl.v.z * pl.v.z; let dust = select(mix(vec3f(0.56, 0.38, 0.28), vec3f(0.24, 0.19, 0.18), smoothstep(8.0, 34.0, P.b.x)), vec3f(0.15, 0.125, 0.13), trail);
         var S = dust * (litDust(a0, a1, ta, rd, cav) + litDust(b0, b1, tb, rd, cav * 0.75) + (u.amb.rgb + u.bou.rgb) * cav * exp(-1.5 * max(e / R, 0.0)));
         S += fireColour(heat * 0.95) * heat * heat * 26.0 + fireColour(0.1) * heat * 0.9;
         let hz = textureSampleLevel(tHaze, sCl, q, 0.0);

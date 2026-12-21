@@ -33,8 +33,8 @@ fn proj(p: vec3f) -> vec3f { let d = p - camPos(); let w = dot(d, u.cF.xyz); ret
   // pieces tear off, fall back along the trail and burn out
   var bits = 0.0;
   if (r > u.res.w * 3.0) { for (var i = 0; i < 9; i++) {
-    let f = f32(i); let h1 = fract(f * 0.618 + m.b.w * 7.3); let life = fract(h1 * 5.7 + fl * (0.22 + 0.16 * h1)); let bx = r * (3.5 + 24.0 * life * (0.6 + 0.6 * h1)); let by = r * (fract(h1 * 17.3) - 0.5) * (0.6 + 3.4 * life);
-    let br = r * (0.42 - 0.26 * life) * (0.5 + fract(h1 * 31.0)); let e = vec2f((v.q.x - bx) / (br * 1.9), (v.q.y - by) / br); bits += exp(-dot(e, e) * 1.5) * (1.0 - life) * smoothstep(0.0, 0.10, life);
+    let f = f32(i); let h1 = fract(f * 0.618 + m.b.w * 7.3); let life = fract(h1 * 5.7 + fl * (0.22 + 0.16 * h1)); let bx = r * (3.5 + 24.0 * life * (0.6 + 0.6 * h1)); let by = r * (fract(h1 * 17.3) - 0.5) * (1.2 + 7.5 * life);
+    let br = r * (0.24 - 0.13 * life) * (0.5 + fract(h1 * 31.0)); let e = vec2f((v.q.x - bx) / (br * 3.4), (v.q.y - by) / br); bits += exp(-dot(e, e) * 1.5) * (1.0 - life) * smoothstep(0.0, 0.10, life);
   } }
   let gap = smoothstep(0.34, 0.66, n2.x * 0.55 + n3.x * 0.45); let spark = pow(sat(n2.y * 1.6 - 0.62), 3.0) * 2.6;
   let trail = exp(-yy * yy * 1.7) * mix(1.0, gap, smoothstep(0.03, 0.22, k)) * (pow(1.0 - k, 2.1) + spark * pow(1.0 - k, 1.2)) * smoothstep(-0.5, 1.5, v.q.x / r);

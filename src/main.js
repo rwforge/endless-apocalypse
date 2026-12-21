@@ -54,6 +54,16 @@ window.__bench = async (t, n = 40) => {
 };
 // strikes nearer than 60 km between two times, for choosing what to look at
 window.__near = (a, b) => { const r = []; for (let t = a; t < b; t += 0.5) { scene(t); for (let i = 0; i < S.nP; i++) { const o = i * 12; if (S.P[o + 6] > 0 && S.P[o + 4] < 0.5 && S.P[o + 2] < 60) r.push([+(t - S.P[o + 4]).toFixed(1), +S.P[o].toFixed(1), +S.P[o + 2].toFixed(1), +S.P[o + 3].toFixed(2)]); } } return r; };
+// how fast meteors cross the screen: medium ones in 16:9 frame widths a second, near ones in frame heights a second, first and last sight
+window.__speeds = () => {
+  const at = (t) => { scene(t); uniforms(t); const m = new Map(), c = UO.cam, dt = (v, k) => v[0] * UD[UO[k]] + v[1] * UD[UO[k] + 1] + v[2] * UD[UO[k] + 2];
+    for (let i = 0; i < S.nM; i++) { const o = i * 12, d = [S.M[o] - UD[c], S.M[o + 1] - UD[c + 1], S.M[o + 2] - UD[c + 2]], w = dt(d, 'cF'), x = dt(d, 'cR') / (w * UD[UO.cR + 3]), y = dt(d, 'cU') / (w * UD[UO.cU + 3]);
+      if (S.M[o + 10] !== 0 && w > 1 && abs(x) < 1 && abs(y) < 1) m.set(S.M[o + 7], [x * W / 2, y * H / 2, S.M[o + 2]]); } return m; };
+  const med = [], near = new Map();
+  for (let t = 0; t < 240; t += 0.5) { const a = at(t), b = at(t + 1 / 24); for (const [k, p] of a) { const q = b.get(k); if (!q) continue; const v = sqrt((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2) * 24; if (p[2] < 34) { const e = near.get(k) || [v / H, 0]; e[1] = v / H; near.set(k, e); } else med.push(v / (H * 16 / 9)); } }
+  const p = (v, f) => { v.sort((a, b) => a - b); return v.length ? v[floor(f * (v.length - 1))].toFixed(2) : '-'; }, n = [...near.values()];
+  return 'medium meteors ' + p(med, 0.1) + ' / ' + p(med, 0.5) + ' / ' + p(med, 0.9) + ' widths a second (target 0.10 - 0.15); near ones ' + n.length + ' a cycle, first seen at ' + p(n.map((e) => e[0]), 0.5) + ', striking at ' + p(n.map((e) => e[1]), 0.5) + ', fastest ' + p(n.map((e) => e[1]), 1) + ' heights a second (target 0.3 rising to 0.7)';
+};
 // a level cut through the cloud field, for finding faults in it: n x n values of the chosen part, x across, z down
 window.__slice = async (t, alt, x0, z0, size, part, n = 256) => {
   scene(t); uniforms(t);

@@ -68,14 +68,14 @@ function strike(x, z, R, age, seed, dx, dy, dz, speed) {
     meteor(px, py, pz, rad, dx, dy, dz, len, 30 * fade, age + 60, seed, -s, speed);
     if (z < 62 && R > 0.6) smoke(px, py, pz, R, 0, seed, dx, dy, dz, speed, s);
     const I = 38 * R * R * fade;
-    if (z < 70 || R > 0.8) light(px, py, pz, 0.7 + 0.5 * R, I, I * 0.25, I * 0.072, 16 + 16 * R);
+    if (z < 70 || R > 0.8) light(px, py, pz, 0.7 + 0.5 * R, I, I * 0.42, I * 0.15, 16 + 16 * R);
     return;
   }
   // under the rain some of the larger ones raise a column of fire that stands for a quarter of a minute
   const pil = z > 42 && x > -0.36 * z && R > 0.60 && mod(seed * 5.3, 1) < 0.8 ? smooth(0.25, 0.7, HOLD_ON ? HOT : hotAt(beltAt(mod(S.tc - age, CYCLE)))) : 0;
   // the flash builds, spreads and dies down over about ten seconds
   const rise = 1 - exp(-Math.pow(age / (0.35 + 0.0085 * z), 1.6)), fall = mix(exp(-age / (4.2 + 1.6 * R)), 0.75 * smooth(18, 7, age), pil) + (z < 70 ? 1.3 * exp(-age / 0.7) : 0), I = mix(210, 520, smooth(28, 100, z)) * (1 - 0.35 * HOT) * Math.pow(R, 1.6) * rise * fall;
-  if (I > 0.5) { const hl = h0 + 0.5 + (5.5 + 2.5 * pil) * R * (1 - exp(-age / mix(5, 2, pil))); light(x, yAt(hl, x, zNow), zNow, 1.2 + 2.2 * R, I, I * (0.37 - 0.18 * min(age / 5, 1)), I * (0.095 - 0.062 * min(age / 5, 1)), (34 + 24 * R) * (z > 95 ? 0.80 : 1)); }
+  if (I > 0.5) { const hl = h0 + 0.5 + ((z > 95 ? 1.3 : 3.2) + 4.5 * pil) * R * (1 - exp(-age / mix(5, 2, pil))); light(x, yAt(hl, x, zNow), zNow, 1.2 + 2.2 * R, I, I * (0.37 - 0.18 * min(age / 5, 1)), I * (0.095 - 0.062 * min(age / 5, 1)), (34 + 24 * R) * (z > 95 ? 0.80 : 1)); }
   if (age < 44 && zNow > 5) plume(x, zNow, R, age, seed, h0, pil);
   if (age < 20 && z < 62 && R > 0.6) smoke(x, yAt(h0 + 0.1, x, zNow), zNow, R, age, seed, dx, dy, dz, speed, 0);
   if (zNow > 6 && zNow < 200) crater(x, zNow, R * 0.62, age, seed);
@@ -89,7 +89,7 @@ function rain(t, tc0) { // the belt's steady rain: a slot a second
     const z = clamp(b + (hash(id, SEED, 13) - 0.5) * 80, 34, 125) + 6 * hash(id, SEED, 14), u = hash(id, SEED, 15) * 1.9 - 0.82; // fewer on the left, where icons sit
     if (u < -0.4 && hash(id, SEED, 16) < 0.6) continue;
     const sz = hash(id, SEED, 17), R = 0.45 + 1.15 * sz * sz * sz, az = -0.5 + 0.5 * hash(id, SEED, 18), n1 = 1 / sqrt(az * az + 1 + 0.04);
-    strike(u * z * 0.78, z, R, age, hash(id, SEED, 19), az * n1, -n1, -0.2 * n1, 9 + 4 * hash(id, SEED, 20));
+    strike(u * z * 0.78, z, R, age, hash(id, SEED, 19), az * n1, -n1, -0.2 * n1, z * (0.122 + 0.045 * hash(id, SEED, 20))); // the pace on screen is what is held: 0.10 to 0.15 of a 16:9 frame a second
   }
 }
 function barrage(t, tc0) { // far off, in groups along one stretch of the horizon, with silence between
@@ -101,7 +101,7 @@ function barrage(t, tc0) { // far off, in groups along one stretch of the horizo
     for (let i = 0; i < m; i++) {
       ts += i ? 2 + 4 * hash(id, i, 34 + SEED) : 0;
       const z = clamp(b > 0 ? b - 30 + 34 * hash(id, i, 35 + SEED) : 205, 118, 208), u = side + 0.34 * (hash(id, i, 36 + SEED) - 0.5), R = 1.3 + 1.0 * hash(id, i, 37 + SEED);
-      strike(u * z * 0.72, z, R, t - ts, hash(id, i, 38 + SEED), -0.28, -0.95, -0.1, 12);
+      strike(u * z * 0.72, z, R, t - ts, hash(id, i, 38 + SEED), -0.28, -0.95, -0.1, z * 0.12);
     }
   }
 }
@@ -119,7 +119,7 @@ function near(t, tc0) { // large ones close by, each through a well
     // the well that will be 16 to 40 km ahead at that moment
     const at = SPEED * ts + S0, i = floor((at + 16 + 10 * hash(id, SEED, 63)) / WELL_EVERY), zw = wellZ(i) - at, w = zw > 13 ? i : i + 1, z = wellZ(w) - at, lean = wellLean(w);
     const R = 0.75 + 0.55 * hash(id, SEED, 64), n1 = 1 / sqrt(1 + lean * lean * 1.1), dx = -lean * n1, dy = -n1, dz = -0.3 * lean * n1, down = 18 / n1;
-    strike(wellX(w) + dx * down + (hash(id, SEED, 65) - 0.5) * 2, z + dz * down, R, t - ts, hash(id, SEED, 66), dx, dy, dz, 5.2);
+    strike(wellX(w) + dx * down + (hash(id, SEED, 65) - 0.5) * 2, z + dz * down, R, t - ts, hash(id, SEED, 66), dx, dy, dz, 7.4);
   }
 }
 function embers(t, tc0) { // tiny ones, far away, always falling into the belt
@@ -137,7 +137,7 @@ function embers(t, tc0) { // tiny ones, far away, always falling into the belt
 // an opening through the overcast as seen from here: direction, half width and height in degrees, how far open
 function opening(i, az, el, w, h, on, seed) { const o = i * 4, a = S.openA, b = S.openB; a[o] = cos(az * DEG); a[o + 1] = sin(az * DEG); a[o + 2] = sin(el * DEG); a[o + 3] = seed; b[o] = w * DEG; b[o + 1] = h * DEG; b[o + 2] = on; b[o + 3] = seed * 3.1; }
 // ---- rings: broken circles of cold light above the overcast. Each charges, burns a hole through it, pours meteors and gutters out
-const RINGS = [[86, -34, 104], [104, 30, 98], [121, -12, 92], [143, 40, 88], [160, -30, 84]]; // s into the cycle, km across, km ahead
+const RINGS = [[86, -25, 104], [104, 32, 98], [121, -14, 92], [143, 38, 88], [160, -22, 84]]; // s into the cycle, km across, km ahead
 const RING_ALT = 29;
 function rings(t, tc) {
   S.ring.fill(0); S.openB.fill(0); let n = 0; const cyc = floor(t / CYCLE);
@@ -151,7 +151,7 @@ function rings(t, tc) {
     for (let k = 0; k < 9; k++) { // what pours out of it
       const ts = 4.5 + 1.6 * k + hash(id * 16 + k, SEED, 84), age = a - ts; if (age < -4 || age > 230) continue;
       const u = hash(id * 16 + k, SEED, 85) * TAU, r = 7 * sqrt(hash(id * 16 + k, SEED, 86));
-      strike(x + r * cos(u) - 4, z + SPEED * age + r * sin(u), 0.6 + 0.8 * hash(id * 16 + k, SEED, 87), age, hash(id * 16 + k, SEED, 88), -0.22, -0.97, -0.08, 10);
+      strike(x + r * cos(u) - 4, z + SPEED * age + r * sin(u), 0.6 + 0.8 * hash(id * 16 + k, SEED, 87), age, hash(id * 16 + k, SEED, 88), -0.22, -0.97, -0.08, 12);
     }
   }
 }
@@ -168,9 +168,9 @@ function scene(t) {
   const hot = hotAt(b), after = b < 0 ? smooth(0, -45, b) : 0; HOT = hot;
   aim(S.key, -62, 27); put(S.keyC, 0.037, 0.061, 0.113);
   put(S.amb, 0.0088, 0.0116, 0.0226); put(S.bou, 0.0046, 0.0058, 0.0108); put(S.sky, 0.034, 0.058, 0.112);
-  put(S.haz, 0.030, 1.5, 0, 0.0056); put(S.hazC, 0.0215, 0.0222, 0.0430); S.veil = 0.012; put(S.lit, 3.9, 3.3, 1.6);
+  put(S.haz, 0.030, 1.5, 0, 0.0056); put(S.hazC, 0.0215, 0.0222, 0.0430); S.veil = 0.012; put(S.lit, 4.3, 3.4, 0.6);
   // ---- the moon: a glow in the overcast, its lower edge, then all of it; the shell cracks, and it leaves upwards, still burning
-  const rise = smooth(80, 104, tc) * (1 - smooth(196, 214, tc)), full = smooth(98, 124, tc), away = 17 * smooth(166, 214, tc); S.crack = 0.92 * smooth(114, 164, tc); S.spark = rise * (0.5 + 0.5 * sin(5 * TAU * t / 20) * sin(3 * TAU * t / 16));
+  const rise = smooth(80, 104, tc) * (1 - smooth(184, 202, tc)), full = smooth(98, 124, tc), away = 17 * smooth(166, 214, tc); S.crack = 0.92 * smooth(114, 164, tc); S.spark = rise * (0.5 + 0.5 * sin(5 * TAU * t / 20) * sin(3 * TAU * t / 16));
   aim(S.moon, 7.5, 4.6 + away); const mb = rise * (1.25 + 0.45 * S.crack), wr = mix(0.80, 0.72, S.crack); put(S.moonC, wr * mb, mix(0.070, 0.125, S.crack) * mb, mix(0.062, 0.032, S.crack) * mb, smooth(80, 84, tc) * (1 - smooth(204, 214, tc)));
 
   lerp3(S.amb, hot * 0.8, 0.0105, 0.0062, 0.0100); lerp3(S.bou, hot * 0.8, 0.0150, 0.0052, 0.0050); lerp3(S.hazC, hot * 0.7, 0.030, 0.0100, 0.0065); lerp3(S.sky, hot, 0.050, 0.017, 0.016);
