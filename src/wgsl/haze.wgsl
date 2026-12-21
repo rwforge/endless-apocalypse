@@ -25,7 +25,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     }
     let pa = mix(0.8, 0.55 * hg(dot(rd, a1.xyz), 0.72) + 0.45, sat(a0.w));
     let pb = mix(0.8, 0.55 * hg(dot(rd, b1.xyz), 0.60) + 0.45, sat(b0.w));
-    let S = a0.rgb * (0.5 + 0.5 * a0.w) * pa * 0.10 + b0.rgb * (0.6 + b0.w) * pb * 0.24 + u.hazC.rgb;
+    let S = a0.rgb * (0.5 + 0.5 * a0.w) * pa * 0.10 + b0.rgb * (0.6 + b0.w) * pb * 0.62 + u.hazC.rgb;
     let e = dens * dt * vec3f(0.92, 1.0, 1.16);
     let a = 1.0 - exp(-e);
     L += T * a * S * step(0.0, alt + 0.6); T *= 1.0 - a;

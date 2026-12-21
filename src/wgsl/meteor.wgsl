@@ -36,6 +36,7 @@ fn proj(p: vec3f) -> vec3f { let d = p - camPos(); let w = dot(d, u.cF.xyz); ret
   let hd = length(vec2f(min(v.q.x, 0.0) + max(v.q.x - len * 0.12, 0.0) * 0.6, v.q.y)) / r;
   let halo = m.c.x * 0.010 * vec3f(1.0, 0.36, 0.12) / (1.0 + hd * hd * 0.55) * sat(1.0 - hd / 9.0) * sat(1.0 - hd / 9.0);
   let uv = v.pos.xy * u.res.zw;
+  let gd = textureLoad(tDist, vec2i(v.pos.xy), 0).x; if (gd > 0.0 && gd < v.s.z) { discard; }
   let c = textureSampleLevel(tCl, sCl, uv, 0.0).a; let d = textureSampleLevel(tCDist, sCl, uv, 0.0).x;
   let vis = mix(1.0, c, smoothstep(0.86, 1.06, v.s.z / d));
   let hz = textureSampleLevel(tHaze, sCl, vec3f(uv, volW(v.s.z)), 0.0).a;

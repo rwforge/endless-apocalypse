@@ -2,14 +2,26 @@
 
 `PROMPT.md` is the contract: the look, the numbers, the milestones, the stops. Read it again after every summary of the context.
 
+## Decided since the prompt, by the user
+These win over `PROMPT.md` where they differ.
+- **No cloud below us and no cloud towers.** Below is land: ridges, plains, craters; only thin mist in the valleys. The one cloud layer is the
+  overcast above. Towers and the lower deck were built in milestone 1 and dropped.
+- **Clouds react to the strikes.** The overcast is thick and already open in places; meteors come down through and in front of those wells and
+  light their walls.
+- **Large, dusty impacts below** are the main spectacle. All dust comes from an impact.
+- Artistic direction beyond that is ours, aiming at ambient and scenic.
+
 ## Map
 - `src/scene.js` everything on screen from scene time and seed; `src/render.js` textures, passes and one frame; `src/tiers.js` quality;
   `src/host.js` Wallpaper Engine; `src/gpu.js` passes declared by a list of bindings.
-- `src/wgsl/field.wgsl` the cloud field that the light volume and the cloud march share. `light.wgsl` fills the light volume,
-  `haze.wgsl` sums the air, `cloud.wgsl` marches, `resolve.wgsl` upsamples with history, `post.wgsl` is the film curve.
+- `src/wgsl/field.wgsl` the overcast, shared by the light volume and the cloud march. `light.wgsl` fills the light volume, `haze.wgsl` sums the
+  air, `cloud.wgsl` marches overcast and plumes, `plume.wgsl` is an impact's dust and fire, `resolve.wgsl` upsamples with history.
+- `gen_*.wgsl` make noise, weather and land once at start. `ground.wgsl` draws the land, `scar.wgsl` new craters into a map laid out like the view,
+  `gtaa.wgsl` smooths the land, `post.wgsl` is the film curve.
 - `node build.mjs` joins it all into `index.html`, which is the product.
 
 ## Commands
+- `?loop=1`, `?seed=`, `?tier=`, `?phase=dark|approach|rain|burnt` select a state; `x` stands for no query below.
 - `node tools/shot.mjs <dir> 3440x1440 "<name>|<query>|<scene time>" ...` writes `captures/<dir>/<name>.png`; `--warm=14` frames of history.
 - `node tools/strip.mjs <dir> 1720x720 "<query>" <start> <step> <frames>` for motion; `python tools/flicker.py captures/<dir>` for shimmer.
 - `python tools/metrics.py <png> ...` luma as `reference/README.md` defines it.
@@ -17,5 +29,6 @@
 
 ## Breaks silently
 - Every noise tile's period must divide 96 km in the loop (`TILES` in `render.js`), or the last frame no longer meets the first.
+- In the loop every random slot repeats through `slotId`: a stream's slots must divide 240 s. `python tools/diff.py` on t and t + 240 must say 0.
 - `fieldFine` returns only a bound where its third value is 0: never add density there.
 - `src/wgsl/yard.wgsl` is the yardstick: changing it voids `tools/yardstick.json`.

@@ -6,6 +6,30 @@ fn lit(m: vec4f, v: vec4f, tau: f32, rd: vec3f, g: f32, cav: f32) -> vec3f {
   let ph = 0.62 * hg(c, g) + 0.38 * hg(c, -0.18);
   return m.rgb * (m.w * ph * exp(-tau) * 0.95 * mix(1.0, cav, 0.45) + (0.90 * exp(-0.34 * tau) + 0.25 * exp(-0.07 * tau)) * cav);
 }
+// the plumes a ray can meet, with where it enters and leaves their surroundings
+var<private> pn: i32 = 0; var<private> pid: array<u32, 7>; var<private> p0: array<f32, 7>; var<private> p1: array<f32, 7>;
+fn gather(ro: vec3f, rd: vec3f, tEnd: f32) {
+  let hd = length(rd.xz); let d = rd.xz / max(hd, 1e-4);
+  for (var i = 0u; i < u32(u.veil.z) && i < 24u; i++) {
+    let P = plumes[i]; let R = P.a.w; let B = R * (2.4 + 3.6 * (1.0 - exp(-P.b.x / 11.0))); let o = P.a.xz - ro.xz;
+    let m = dot(o, d); let k = B * B - (dot(o, o) - m * m); if (k <= 0.0) { continue; }
+    let s = sqrt(k); let t0 = max(m - s, 0.1) / hd; var t1 = min((m + s) / hd, tEnd); if (t1 <= t0) { continue; }
+    // above the cap or under the ground all the way: not met
+    let a0 = altitude(ro + rd * t0); let a1 = altitude(ro + rd * t1); let top = max(P.b.z * (1.0 - exp(-P.b.x / 2.2)) * exp(-P.b.x / 11.0), R * 4.2) + R * 1.4;
+    if (min(a0, a1) > top) { continue; }
+    if (pn < 7) { pid[pn] = i; p0[pn] = t0; p1[pn] = t1; pn++; }
+  }
+}
+struct Near { v: vec4f, i: i32 }
+fn plumesAt(p: vec3f, t: f32, foot: f32) -> Near {
+  var r: Near; r.v = vec4f(-1e3, 0.0, 1.0, 0.0); r.i = -1;
+  for (var j = 0; j < pn; j++) {
+    if (t > p1[j]) { continue; }
+    if (t < p0[j]) { r.v.x = max(r.v.x, t - p0[j] - 0.01); continue; }
+    let v = plumeAt(p, plumes[pid[j]], foot, true); if (v.x > r.v.x) { r.v = v; r.i = j; }
+  }
+  return r;
+}
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) id: vec3u) {
   let dim = vec2u(u.cres.xy);
@@ -17,6 +41,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   var tEnd = select(400.0, min(gd, 400.0), gd > 0.0);
   let bn = textureLoad(tBlue, vec2i(id.xy) & vec2i(63), 0).xy; let rnd = fract(bn.x + bn.y / 256.0 + u.jit.z);
   var T = 1.0; var L = vec3f(0.0); var ds = 0.0; var ws = 0.0;
+  gather(ro, rd, tEnd);
   var t = 0.6 + rnd * 0.25; var pe = -1.0; var pt = 0.0; var fine = 1.0;
   for (var i = 0; i < CLOUD_STEPS; i++) {
     if (t >= tEnd || T < 0.02) { break; }
@@ -27,13 +52,33 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let need = t * max(log(min(tEnd, 330.0) / t), 0.0) / left * 1.35 * smoothstep(0.25, 0.60, fi / f32(CLOUD_STEPS));
     let st0 = max(max(0.035, t * STEP_K) * (1.0 + 0.004 * fi), need);
     let foot = max(t * u.jit.w, st0 * 0.10);
-    let fe = fieldFine(p, w, foot); let wide = max(st0 - 0.12, 0.0) * 0.25; let e = fe.x + wide * fe.z; // far off, edges are widened to the step so thin cloud is never skipped
+    let fe = fieldFine(p, w, foot); let wide = max(st0 - 0.12, 0.0) * 0.25; var e = fe.x + wide * fe.z; // far off, edges are widened to the step so thin cloud is never skipped
+    var pl: Near; pl.i = -1; if (pn > 0) { pl = plumesAt(p, t, foot); if (pl.v.x > e) { e = pl.v.x; } else { pl.i = -1; } }
     if (e <= 0.0) { pe = e; pt = t; fine = 0.3; t += max(st0 * 0.62, -e * 0.85) * (0.80 + 0.40 * fract(rnd + fi * 0.618034)); continue; }
     if (pe < 0.0) { // just went in: go back to the surface, so every ray starts its light at the same depth
       t = mix(pt, t, sat(pe / (pe - e))) + st0 * 0.12 * rnd; pe = 1.0; continue;
     }
     let st = st0 * fine; fine = min(fine * 1.35, 1.0);
     let soft = max(u.cl.y * (1.0 + 9.0 * fe.y), st0 * 0.8); let sl = max(soft, 0.05);
+    if (pl.i >= 0) {
+      // dust: thick, brown, lit by the volume from outside and by its own fire from within
+      let P = plumes[pid[pl.i]]; let R = P.a.w; let heat = pl.v.y; let thin = 1.0 - smoothstep(30.0, 74.0, P.b.x);
+      let ex = u.cl.x * 0.75 * smoothstep(0.0, max(0.10 * R, st0 * 0.7), e) * (0.10 + 0.90 * thin) * min(1.0, 0.7 / st0);
+      let a = 1.0 - exp(-ex * st);
+      if (a > 0.002) {
+        let q = vec3f(uv, volW(t)); let a0 = textureSampleLevel(tA0, sCl, q, 0.0); let a1 = textureSampleLevel(tA1, sCl, q, 0.0); let b0 = textureSampleLevel(tB0, sCl, q, 0.0); let b1 = textureSampleLevel(tB1, sCl, q, 0.0);
+        let k = R * 0.35; let da = a1.xyz / max(length(a1.xyz), 1e-3); let db = b1.xyz / max(length(b1.xyz), 1e-3);
+        var ta = 2.0; var tb = 2.0;
+        if (T > 0.25) { ta = max(plumeAt(p + da * k * 0.5, P, 0.2 * R, false).x, 0.0) * 9.0 / R + max(plumeAt(p + da * k * 1.6, P, 0.3 * R, false).x, 0.0) * 6.0 / R;
+                        tb = max(plumeAt(p + db * k * 0.5, P, 0.2 * R, false).x, 0.0) * 9.0 / R + max(plumeAt(p + db * k * 1.6, P, 0.3 * R, false).x, 0.0) * 6.0 / R; }
+        let cav = 0.08 + 1.15 * pl.v.z * pl.v.z; let dust = vec3f(0.62, 0.45, 0.35);
+        var S = dust * (lit(a0, a1, ta, rd, 0.45, cav) + lit(b0, b1, tb, rd, 0.45, cav) * 0.80 + (u.amb.rgb + u.bou.rgb) * cav * exp(-1.5 * max(e / R, 0.0)));
+        S += fireColour(heat * 0.95) * heat * heat * 26.0 + fireColour(0.1) * heat * 0.9;
+        let hz = textureSampleLevel(tHaze, sCl, q, 0.0);
+        L += T * a * (S * hz.a + hz.rgb); ds += T * a * t; ws += T * a; T *= 1.0 - a;
+      }
+      t += st; continue;
+    }
     let a = 1.0 - exp(-extF(e, soft) * min(1.0, 0.55 / st0) * (1.0 - 0.6 * fe.y) * st); // far edges thin out over a step
     if (a > 0.002) {
       let q = vec3f(uv, volW(t));
@@ -57,6 +102,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
       let ed = fieldFine(p - up * 0.40 * k, w, 0.4).x;
       let ao = 0.15 + 0.85 * exp(-2.2 * max(fe.x, 0.0));
       S += (u.amb.rgb * exp(-2.4 * max(eu, 0.0)) + u.bou.rgb * exp(-3.2 * max(ed, 0.0))) * ao * cav * 1.25;
+      // cold light leaking down where the sheet is thin; under its thick parts it stays black
+      let thick = u.cl.w + 0.70 * w.b.z - 0.60 * w.a.x; S = S * mix(0.55, 1.0, smoothstep(0.75, 0.05, thick)) + u.skyC.rgb * exp(-3.4 * max(thick + 0.25, 0.0)) * (0.35 + 0.65 * cav) * exp(-1.2 * max(ed, 0.0));
       let hz = textureSampleLevel(tHaze, sCl, q, 0.0);
       L += T * a * (S * hz.a + hz.rgb); ds += T * a * t; ws += T * a; T *= 1.0 - a;
     }
