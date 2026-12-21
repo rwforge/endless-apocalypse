@@ -51,6 +51,8 @@ window.__bench = async (t, n = 40) => {
   timing = false; const p10 = (i) => rows.map((r) => r[i]).sort((a, b) => a - b)[floor(n / 10)];
   const o = {}; [...TNAMES, 'total'].forEach((k, i) => { o[k] = +p10(i).toFixed(3); }); return o;
 };
+// strikes nearer than 60 km between two times, for choosing what to look at
+window.__near = (a, b) => { const r = []; for (let t = a; t < b; t += 0.5) { scene(t); for (let i = 0; i < S.nP; i++) { const o = i * 12; if (S.P[o + 6] > 0 && S.P[o + 4] < 0.5 && S.P[o + 2] < 60) r.push([+(t - S.P[o + 4]).toFixed(1), +S.P[o].toFixed(1), +S.P[o + 2].toFixed(1), +S.P[o + 3].toFixed(2)]); } } return r; };
 // a level cut through the cloud field, for finding faults in it: n x n values of the chosen part, x across, z down
 window.__slice = async (t, alt, x0, z0, size, part, n = 256) => {
   scene(t); uniforms(t);

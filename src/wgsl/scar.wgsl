@@ -22,10 +22,13 @@ struct V { @builtin(position) pos: vec4f, @location(0) s: vec2f, @location(1) @i
     h = mix(bowl, wall, big);
   } else { h = rim * pow(x, -3.0) * (1.0 + (f.x - 0.5) * 0.9); }
   h *= grow * (1.0 - smoothstep(2.6, 4.0, x));
-  let cool = exp(-c.a.w / 32.0);
-  let crust = smoothstep(0.38, 0.60, f.z + 0.30 * exp(-c.a.w / 9.0) - 0.08 * x);        // the floor crusts over, cracks stay hot longest
-  let floorHeat = smoothstep(1.02, 0.55, x) * mix(pow(sat(1.0 - abs(f.w - 0.5) * 7.0), 3.0), 1.0, crust * cool) * cool;
-  let spat = smoothstep(0.80, 0.92, f.x * (1.25 - 0.05 * x)) * smoothstep(7.0, 1.0, x) * step(1.0, x) * exp(-c.a.w / 20.0);
+  let cool = exp(-c.a.w / 40.0);
+  // the floor is molten, then crusts over; cracks and the foot of the wall stay hot longest
+  let fine = textureSampleLevel(tNoise, sRep, vec3f(q / R * 0.95, sd + 0.6), 0.0);
+  let open = pow(sat(1.0 - abs(f.w - 0.5) * 6.0), 2.0) + 0.7 * pow(sat(1.0 - abs(fine.z - 0.5) * 6.0), 3.0);
+  let floorHeat = smoothstep(1.0, 0.62, x) * mix(open, 1.0, exp(-c.a.w / 7.0)) * (0.55 + 0.75 * smoothstep(0.35, 0.80, x)) * cool;
+  // hot blocks lie scattered on the ejecta, small and many, thinning outwards
+  let spat = pow(smoothstep(0.62, 0.95, fine.x * (0.70 + 0.55 * n.w)), 3.0) * smoothstep(4.6, 1.0, x) * step(0.95, x) * exp(-c.a.w / 26.0) * 0.8;
   // rays: narrow, uneven, thrown further one way than the other
   let an = atan2(d.y, d.x); let ry = textureSampleLevel(tNoise, sRep, vec3f(cos(an) * 0.55 + sd, sin(an) * 0.55, sd * 3.0), 0.0);
   let ray = smoothstep(0.52, 0.80, ry.x) * smoothstep(8.5, 1.0, x * (0.8 + ry.w * 0.7)) * smoothstep(0.9, 1.3, x);

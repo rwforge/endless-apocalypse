@@ -1,5 +1,5 @@
 // ---- renderer: textures, passes, one frame
-const UF = ['cam', 'cR', 'cU', 'cF', 'pcam', 'pR', 'pU', 'pF', 'res', 'cres', 'jit', 'num', 'n0', 'n1', 'n2', 'n3', 'n4', 'cl', 'key', 'keyC', 'moon', 'moonC', 'amb', 'bou', 'haz', 'hazC', 'skyC', 'glow', 'belt', 'film', 'lift', 'veil', 'lay', 'gjit', 'lit', 'tim',
+const UF = ['cam', 'cR', 'cU', 'cF', 'pcam', 'pR', 'pU', 'pF', 'res', 'cres', 'jit', 'num', 'n0', 'n1', 'n2', 'n3', 'n4', 'cl', 'key', 'keyC', 'moon', 'moonC', 'amb', 'bou', 'haz', 'hazC', 'skyC', 'glow', 'belt', 'film', 'lift', 'veil', 'lay', 'gjit', 'lit', 'tim', ['openA', 3], ['openB', 3], 'mstat', ['ring', 3], ['ringB', 3],
   ['holeA', 8], ['holeB', 8]];
 const UO = {}; let USIZE = 0;
 for (const f of UF) { const [n, k] = Array.isArray(f) ? f : [f, 1]; UO[n] = USIZE; USIZE += 4 * k; }
@@ -10,8 +10,6 @@ const set4 = (n, x, y, z, w) => { const o = UO[n]; UD[o] = x; UD[o + 1] = y; UD[
 const copy = (n, a, w) => { const o = UO[n]; UD[o] = a[0]; UD[o + 1] = a[1]; UD[o + 2] = a[2]; UD[o + 3] = w === undefined ? (a.length > 3 ? a[3] : 0) : w; };
 // noise tiles: [period km in the loop, period km live, drift upwards in periods a cycle]. In the loop every period divides one lap.
 const TILES = { n0: [96, 97.7, 0], n1: [48, 71.3, 0], n2: [16, 17.3, 0], n3: [4, 4.27, 0], n4: [96 / 104, 0.913, 0] };
-// the land tile lies at a slant in the live scene, so every lap crosses new ground; straight in the loop
-const LAY = LOOP ? [1, 0] : [0.97547, 0.22014];
 let tier, tierName, canvas, ctx, FMT, ubo, lbo, mbo, cbo, pbo, W = 0, H = 0, CW = 0, CH = 0, frameNo = 0, histReset = true, lastFlown = 0;
 const P = {}, HDR = 'rgba16float';
 const GJ = [[0, -0.167], [-0.25, 0.167], [0.25, -0.389], [-0.375, -0.056], [0.125, 0.278], [-0.125, -0.278], [0.375, 0.056], [-0.438, 0.389]]; // Halton
@@ -59,6 +57,7 @@ async function buildPasses() {
   P.resolve = makePass({ name: 'resolve', compute: true, binds: { tCloud: T2, tCDist: T2, tDist: T2U, tHist: T2, oHist: O2 }, code: V.resolve });
   P.compose = makePass({ name: 'compose', binds: { tNoise: T3, tCl: T2, tLandC: T2, tHaze: T3 }, code: F + V.sky + V.compose, targets: [{ format: HDR }] });
   P.meteor = makePass({ name: 'meteor', topology: 'triangle-strip', binds: { mets: 'storage:array<Met>', tNoise: T3, tCl: T2, tCDist: T2, tDist: T2U, tHaze: T3 }, code: V.meteor, targets: [{ format: HDR, blend: { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] });
+  P.arcs = makePass({ name: 'arcs', topology: 'triangle-strip', binds: { plumes: 'storage:array<Plume>', tNoise: T3, tCl: T2, tCDist: T2, tDist: T2U, tHaze: T3 }, code: V.plume + V.arcs, targets: [{ format: HDR, blend: { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] });
   P.down = makePass({ name: 'down', fs: 'down', binds: { tIn: T2 }, code: F + V.bloom, targets: [{ format: HDR }] });
   P.up = makePass({ name: 'up', fs: 'up', binds: { tIn: T2 }, code: F + V.bloom, targets: [{ format: HDR, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] });
   P.post = makePass({ name: 'post', binds: { tHdr: T2, tBloom: T2 }, code: F + V.post, targets: [{ format: FMT }] });
@@ -91,8 +90,16 @@ async function bake() {
   await run(g.rock, { oOut: 'tRock@0' }, 128, 128);
   for (const n of ['tLand0', 'tLand1']) { vram -= G[n + '#'].bytes; G[n + '#'].destroy(); delete G[n + '#']; delete G[n]; }
   for (const [n, s, m, p] of [['tWx', 1024, 8, g.mip], ['tLand', 2048, 11, g.mip], ['tRock', 1024, 10, g.mip], ['tMat', 2048, 11, g.mip8]]) for (let i = 1; i < m; i++) await run(p, { tIn: n + '@' + (i - 1), oOut: n + '@' + i }, max(1, s >> (i + 3)), max(1, s >> (i + 3)));
+  await readLand();
 }
 const resizeless = () => { if (!W) { W = 16; H = 7; CW = 8; CH = 4; } }; // uniforms are needed once before the first size is known
+// a small copy of the land's heights for the scene code: strikes have to know where the ground is
+async function readLand() {
+  const n = 256, row = n * 8, b = device.createBuffer({ size: row * n, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }), e = device.createCommandEncoder();
+  e.copyTextureToBuffer({ texture: G['tLand#'], mipLevel: 3 }, { buffer: b, bytesPerRow: row }, [n, n]); queue.submit([e.finish()]); await b.mapAsync(GPUMapMode.READ);
+  const h = new Uint16Array(b.getMappedRange()), half = (v) => { const s = v >> 15 ? -1 : 1, x = (v >> 10) & 31, m = v & 1023; return x ? s * Math.pow(2, x - 15) * (1 + m / 1024) : s * m * Math.pow(2, -24); };
+  for (let i = 0; i < n * n; i++) LAND[i] = half(h[i * 4]); b.unmap(); b.destroy();
+}
 function resize(w, h) {
   if (w === W && h === H) return;
   W = max(16, w); H = max(16, h); CW = round(W / tier.div); CH = round(H / tier.div);
@@ -124,10 +131,10 @@ function uniforms(t) {
   copy('cl', S.cl); copy('key', S.key); copy('keyC', S.keyC); copy('moon', S.moon, S.moonR); copy('moonC', S.moonC); copy('amb', S.amb); copy('bou', S.bou); copy('haz', S.haz); copy('hazC', S.hazC);
   copy('skyC', S.sky); copy('glow', S.glow); set4('belt', S.belt, 0, 0, 0); { const p = 2 * (LOOP ? TILES.n2[0] : TILES.n2[1]); set4('veil', S.veil, fract(S.flown / p), S.nP, 0); } set4('film', S.exposure * settings.brightness, S.bloom, 0, 0); copy('lift', S.lift);
   const lu = S.flown * LAY[1] / 96, lv = S.flown * LAY[0] / 96; set4('lay', LAY[0], LAY[1], fract(lu), fract(lv));
-  const gj = GJ[frameNo & 7]; set4('gjit', gj[0] * 2 / W, gj[1] * 2 / H, 2 * UD[UO.cU + 3] / H, 0); copy('lit', S.lit); set4('tim', TAU * fract(t / CYCLE), S.tc, 0, 0);
+  const gj = GJ[frameNo & 7]; set4('gjit', gj[0] * 2 / W, gj[1] * 2 / H, 2 * UD[UO.cU + 3] / H, 0); copy('lit', S.lit); set4('tim', TAU * fract(t / CYCLE), S.tc, 0, mod(t, CYCLE)); UD.set(S.openA, UO.openA); UD.set(S.openB, UO.openB); set4('mstat', S.crack, S.spark, 0, 0); UD.set(S.ring, UO.ring); UD.set(S.ringB, UO.ringB);
   UD.set(S.HA, UO.holeA); UD.set(S.HB, UO.holeB);
   queue.writeBuffer(ubo, 0, UD); if (S.nL) queue.writeBuffer(lbo, 0, S.L, 0, S.nL * 8); if (S.nM) queue.writeBuffer(mbo, 0, S.M, 0, S.nM * 12);
-  if (S.nC) queue.writeBuffer(cbo, 0, S.C, 0, S.nC * 8); if (S.nP) queue.writeBuffer(pbo, 0, S.P, 0, S.nP * 8);
+  if (S.nC) queue.writeBuffer(cbo, 0, S.C, 0, S.nC * 8); if (S.nP) queue.writeBuffer(pbo, 0, S.P, 0, S.nP * 12);
 }
 const TNAMES = ['light', 'haze', 'ground', 'cloud', 'resolve', 'compose', 'bloom', 'post', 'gtaa'];
 const tsw = (i) => timing && hasTS ? { querySet: qset, beginningOfPassWriteIndex: i * 2, endOfPassWriteIndex: i * 2 + 1 } : undefined;
@@ -150,6 +157,7 @@ function draw(t) {
   r = e.beginRenderPass({ colorAttachments: [att(G.hdr)], timestampWrites: tsw(5) });
   r.setBindGroup(0, commonBG); r.setPipeline(P.compose.pipe); r.setBindGroup(1, bindGroup(P.compose, 'c' + a, { tCl: cl, tLandC: land })); r.draw(3);
   if (S.nM) { r.setPipeline(P.meteor.pipe); r.setBindGroup(1, bindGroup(P.meteor, 'm' + a, { tCl: cl })); r.draw(4, S.nM); }
+  if (S.nP) { r.setPipeline(P.arcs.pipe); r.setBindGroup(1, bindGroup(P.arcs, 'e' + a, { tCl: cl })); r.draw(26, S.nP * 30); }
   r.end();
   const nb = tier.bloom;
   for (let i = 0; i < nb; i++) { r = e.beginRenderPass({ colorAttachments: [att(G['bl' + i])], timestampWrites: i ? undefined : tsw(6) }); r.setBindGroup(0, commonBG); r.setPipeline(P.down.pipe); r.setBindGroup(1, bindGroup(P.down, i, { tIn: i ? 'bl' + (i - 1) : 'hdr' })); r.draw(3); r.end(); }

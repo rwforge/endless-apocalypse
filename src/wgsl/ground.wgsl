@@ -11,7 +11,7 @@ fn fires(p: vec2f, foot: vec2f, cells: f32, chance: f32, seed: f32) -> f32 {
   for (var y = -1.0; y <= 1.0; y += 1.0) { for (var x = -1.0; x <= 1.0; x += 1.0) {
     let o = c + vec2f(x, y); let id = o - floor(o / vec2f(4096.0, cells)) * vec2f(4096.0, cells); let h = hash21(id + seed); let h2 = hash21(id + seed + 17.0); let h3 = hash21(id + seed + 31.0);
     if (h > chance) { continue; }
-    let r = 0.008 + 0.034 * h2 * h2 * h2 * h2; let d = (s - o - vec2f(hash21(id + seed + 43.0), h3)) * km; let rr = max(vec2f(r), foot);
+    let r = 0.005 + 0.020 * h2 * h2 * h2 * h2; let d = (s - o - vec2f(hash21(id + seed + 43.0), h3)) * km; let rr = max(vec2f(r), foot);
     let fl = 0.72 + 0.28 * sin(u.tim.x * floor(120.0 + 260.0 * h3) + h2 * 40.0);
     sum += exp(-dot(d / rr, d / rr) * 1.6) * (r * r) / (rr.x * rr.y) * fl * (0.3 + 2.4 * h2 * h2);
   } }
@@ -67,24 +67,24 @@ struct O { @location(0) c: vec4f, @location(1) d: vec4f }
     let L = lights[i]; let w = L.p.xyz - v.p; let r2 = dot(w, w);
     if (r2 > L.c.w * L.c.w) { continue; }
     let r = sqrt(r2); let wd = w / r; let edge = 1.0 - r / L.c.w; let I = L.c.rgb * edge * edge / (r2 + L.p.w * L.p.w);
-    if (dot(I, LUM) < 1e-4) { continue; }
-    let nl = max(dot(n, wd), 0.0);
+    if (dot(I, LUM) < 0.006) { continue; }
+    let nl = max(dot(n, wd), 0.0); let hv = normalize(wd - rd); let nh = max(dot(n, hv), 0.0); if (nl <= 0.0) { continue; }
     // ridges in between hide the light
-    var sh = 1.0; let st = min(r, 14.0) / 7.0;
-    for (var j = 1; j < 7; j++) { let s = v.p + wd * (st * f32(j)); sh = min(sh, sat(0.5 + (altitude(s) - heightAt(s.xz, 2.0) + 0.03) * 3.0 / (st * f32(j) * 0.12 + 0.25))); if (sh < 0.01) { break; } }
-    let hv = normalize(wd - rd); let nh = max(dot(n, hv), 0.0); let a = 0.10; let dd = nh * nh * (a - 1.0) + 1.0;
+    var sh = 1.0; let st = min(r, 12.0) / 5.0;
+    for (var j = 1; j < 5; j++) { let s = v.p + wd * (st * f32(j)); sh = min(sh, sat(0.5 + (altitude(s) - heightAt(s.xz, 2.0) + 0.03) * 3.0 / (st * f32(j) * 0.12 + 0.25))); if (sh < 0.01) { break; } }
+    let a = 0.10; let dd = nh * nh * (a - 1.0) + 1.0;
     let spec = a / (3.1416 * dd * dd) * 0.05 * (0.2 + 0.8 * pow(1.0 - max(dot(hv, wd), 0.0), 3.0)) * flat_ * 6.0;
     c += I * sh * (alb * nl + spec * nl);
   }
   // heat: crater floors, ember rivers in the valleys, scattered fires
-  c += vec3f(1.0, 0.24, 0.045) * scar.y * scar.y * 5.0 + vec3f(1.0, 0.10, 0.015) * scar.y * 0.5;
+  c += vec3f(1.0, 0.27, 0.050) * scar.y * scar.y * 7.0 + vec3f(1.0, 0.11, 0.016) * scar.y * 0.8;
   if (burnt > 0.003) {
     let cl1 = textureSampleLevel(tNoise, sRep, vec3f(v.p.xz * u.n2.x + vec2f(0.0, u.n2.y), 0.21), 0.0); let cl2 = textureSampleLevel(tNoise, sRep, vec3f(v.p.xz * u.n3.x + vec2f(0.0, u.n3.y), 0.77), 0.0);
     let foot = max(fw * 0.65, vec2f(0.004));
     let cluster = pow(smoothstep(0.46, 0.80, cl1.z * 0.62 + cl2.w * 0.46), 2.0);
     let f = fires(v.p.xz, foot, 110.0, sat(cluster * 1.6), 1.0) + fires(v.p.xz, foot, 27.0, 0.10 + 0.25 * cluster, 5.0) * 3.0;
     let river = smoothstep(0.52, 0.95, m.y) * smoothstep(1.7, 0.7, alt) * pow(sat(1.0 - abs(cl2.z - 0.5) * 3.2), 2.0) * smoothstep(0.42, 0.60, cl1.w);
-    c += vec3f(1.0, 0.33, 0.070) * f * 52.0 * pow(burnt, 1.3) + vec3f(1.0, 0.17, 0.028) * (river * 0.9 + cluster * 0.05) * burnt * burnt * 2.2;
+    c += vec3f(1.0, 0.27, 0.050) * f * 78.0 * pow(burnt, 1.6) * (1.0 - 0.82 * smoothstep(0.25, 0.7, steep)) + vec3f(1.0, 0.17, 0.028) * (river * 2.0 + cluster * 0.08) * burnt * burnt * 3.6;
   }
   let hz = textureSampleLevel(tHaze, sCl, vec3f(uv, volW(t)), 0.0); c = c * hz.a + hz.rgb;
   var o: O; o.c = vec4f(c, 1.0); o.d = vec4f(t, 0.0, 0.0, 0.0);

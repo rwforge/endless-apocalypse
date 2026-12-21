@@ -5,6 +5,7 @@ struct Light { p: vec4f, c: vec4f } // xyz km, w source radius; rgb, w range
 fn extC(p: vec3f, blur: f32) -> f32 { return u.cl.x * 0.62 * smoothstep(-0.05 - blur * 0.3, 0.75 + blur * 0.3, fieldCoarse(p, blur)); }
 // wide: tangent of half the light's angle; the farther the blocker, the softer its shadow
 fn tauTo(p: vec3f, d: vec3f, dist: f32, wide: f32) -> f32 {
+  if (max(altitude(p), altitude(p + d * dist)) < BASE) { return 0.0; }
   var tau = 0.0; var a = 0.12;
   for (var i = 0; i < 8; i++) {
     let b = min(a * 1.7 + 0.12, dist);
@@ -47,7 +48,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
       if (r2 > L.c.w * L.c.w) { continue; }
       let r = sqrt(r2); let edge = 1.0 - r / L.c.w;
       let c = L.c.rgb * edge * edge / (r2 + L.p.w * L.p.w);
-      if (dot(c, LUM) < 2e-5) { continue; }
+      if (dot(c, LUM) < 4e-4) { continue; }
       add(&B, c, v / max(r, 1e-3), tauTo(p, v / max(r, 1e-3), max(r - L.p.w * 0.5, 0.1), 0.04));
     }
     let gl = groundGlow(p, alt);

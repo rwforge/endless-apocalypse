@@ -21,6 +21,13 @@ fn carve(p: vec3f, d0: f32) -> f32 { // wells
     let ab = b.xyz - a.xyz; let k = clamp(dot(p - a.xyz, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
     d = min(d, distance(p, a.xyz + ab * k) - mix(a.w, b.w, k));
   }
+  // openings along our line of sight: round the moon, and round each ring. Ragged, and cloud keeps drifting across them
+  for (var i = 0; i < 3; i++) {
+    let a = u.openA[i]; let b = u.openB[i]; if (b.z <= 0.0) { continue; }
+    let v = p - camPos(); let l = length(v); let o = vec2f((v.x * a.x - v.z * a.y) / l, v.y / l - a.z);
+    let n = textureSampleLevel(tNoise, sRep, vec3f(o.x * 0.9, o.y * 1.5 + a.w, u.n2.y * 0.5 + b.w), 1.0);
+    let q = length(o / b.xy); d = min(d, (q - b.z * (0.62 + 0.85 * n.z + 0.35 * (n.w - 0.5))) * min(b.x, b.y) * l * 0.42);
+  }
   return d;
 }
 fn lobeAt(p: vec3f, alt: f32, foot: f32) -> vec4f {

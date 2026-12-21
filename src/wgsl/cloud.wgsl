@@ -11,7 +11,15 @@ var<private> pn: i32 = 0; var<private> pid: array<u32, 7>; var<private> p0: arra
 fn gather(ro: vec3f, rd: vec3f, tEnd: f32) {
   let hd = length(rd.xz); let d = rd.xz / max(hd, 1e-4);
   for (var i = 0u; i < u32(u.veil.z) && i < 24u; i++) {
-    let P = plumes[i]; let R = P.a.w; let B = R * (2.4 + 3.6 * (1.0 - exp(-P.b.x / 11.0))); let o = P.a.xz - ro.xz;
+    let P = plumes[i]; let R = P.a.w;
+    if (P.b.z < 0.0) { // trail: nearest points of the ray and its line
+      let w0 = P.a.xyz - ro; let b = -dot(rd, P.c.xyz); let den = max(1.0 - b * b, 1e-3); let dq = dot(rd, w0); let e = -dot(P.c.xyz, w0);
+      let s = clamp((b * dq - e) / den, 0.0, TRAIL); let c = P.a.xyz - P.c.xyz * s; let tc = dot(rd, c - ro); let wmax = R * 1.25 + 0.05;
+      if (tc < 0.5 || distance(ro + rd * tc, c) > wmax) { continue; }
+      let hl = wmax / sqrt(den) * 1.2; let t1 = min(tc + hl, tEnd); if (tc - hl >= t1) { continue; }
+      if (pn < 7) { pid[pn] = i; p0[pn] = max(tc - hl, 0.1); p1[pn] = t1; pn++; } continue;
+    }
+    let B = R * (2.4 + 3.6 * (1.0 - exp(-P.b.x / 11.0))); let o = P.a.xz - ro.xz;
     let m = dot(o, d); let k = B * B - (dot(o, o) - m * m); if (k <= 0.0) { continue; }
     let s = sqrt(k); let t0 = max(m - s, 0.1) / hd; var t1 = min((m + s) / hd, tEnd); if (t1 <= t0) { continue; }
     // above the cap or under the ground all the way: not met
@@ -26,7 +34,7 @@ fn plumesAt(p: vec3f, t: f32, foot: f32) -> Near {
   for (var j = 0; j < pn; j++) {
     if (t > p1[j]) { continue; }
     if (t < p0[j]) { r.v.x = max(r.v.x, t - p0[j] - 0.01); continue; }
-    let v = plumeAt(p, plumes[pid[j]], foot, true); if (v.x > r.v.x) { r.v = v; r.i = j; }
+    var v: vec4f; if (plumes[pid[j]].b.z < 0.0) { v = trailAt(p, plumes[pid[j]], foot); } else { v = plumeAt(p, plumes[pid[j]], foot, true); } if (v.x > r.v.x) { r.v = v; r.i = j; }
   }
   return r;
 }
@@ -62,22 +70,23 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let soft = max(u.cl.y * (1.0 + 9.0 * fe.y), st0 * 0.8); let sl = max(soft, 0.05);
     if (pl.i >= 0) {
       // dust: thick, brown, lit by the volume from outside and by its own fire from within
-      let P = plumes[pid[pl.i]]; let R = P.a.w; let heat = pl.v.y; let thin = 1.0 - smoothstep(30.0, 74.0, P.b.x);
-      let ex = u.cl.x * 0.75 * smoothstep(0.0, max(0.10 * R, st0 * 0.7), e) * (0.10 + 0.90 * thin) * min(1.0, 0.7 / st0);
-      let a = 1.0 - exp(-ex * st);
+      let P = plumes[pid[pl.i]]; let R = P.a.w; let sp = max(st, select(0.075, 0.03, P.b.z < 0.0) * R); let heat = pl.v.y; let trail = P.b.z < 0.0; let thin = select(1.0 - smoothstep(9.0, 44.0, P.b.x), 0.50, trail);
+      let ex = u.cl.x * 0.75 * smoothstep(0.0, max(0.10 * R, st0 * 0.7), e) * (0.015 + 0.985 * thin * thin) * min(1.0, 0.7 / st0);
+      let a = 1.0 - exp(-ex * sp);
       if (a > 0.002) {
         let q = vec3f(uv, volW(t)); let a0 = textureSampleLevel(tA0, sCl, q, 0.0); let a1 = textureSampleLevel(tA1, sCl, q, 0.0); let b0 = textureSampleLevel(tB0, sCl, q, 0.0); let b1 = textureSampleLevel(tB1, sCl, q, 0.0);
         let k = R * 0.35; let da = a1.xyz / max(length(a1.xyz), 1e-3); let db = b1.xyz / max(length(b1.xyz), 1e-3);
         var ta = 2.0; var tb = 2.0;
-        if (T > 0.25) { ta = max(plumeAt(p + da * k * 0.5, P, 0.2 * R, false).x, 0.0) * 9.0 / R + max(plumeAt(p + da * k * 1.6, P, 0.3 * R, false).x, 0.0) * 6.0 / R;
+        if (trail) { ta = max(trailAt(p + da * R * 0.15, P, 0.05).x, 0.0) * 14.0 / R; tb = max(trailAt(p + db * R * 0.15, P, 0.05).x, 0.0) * 14.0 / R; }
+        else if (T > 0.25) { ta = max(plumeAt(p + da * k * 0.5, P, 0.2 * R, false).x, 0.0) * 9.0 / R + max(plumeAt(p + da * k * 1.6, P, 0.3 * R, false).x, 0.0) * 6.0 / R;
                         tb = max(plumeAt(p + db * k * 0.5, P, 0.2 * R, false).x, 0.0) * 9.0 / R + max(plumeAt(p + db * k * 1.6, P, 0.3 * R, false).x, 0.0) * 6.0 / R; }
-        let cav = 0.08 + 1.15 * pl.v.z * pl.v.z; let dust = vec3f(0.62, 0.45, 0.35);
+        let cav = 0.08 + 1.15 * pl.v.z * pl.v.z; let dust = select(vec3f(0.56, 0.39, 0.30), vec3f(0.17, 0.14, 0.145), trail);
         var S = dust * (lit(a0, a1, ta, rd, 0.45, cav) + lit(b0, b1, tb, rd, 0.45, cav) * 0.80 + (u.amb.rgb + u.bou.rgb) * cav * exp(-1.5 * max(e / R, 0.0)));
         S += fireColour(heat * 0.95) * heat * heat * 26.0 + fireColour(0.1) * heat * 0.9;
         let hz = textureSampleLevel(tHaze, sCl, q, 0.0);
         L += T * a * (S * hz.a + hz.rgb); ds += T * a * t; ws += T * a; T *= 1.0 - a;
       }
-      t += st; continue;
+      t += sp; continue;
     }
     let a = 1.0 - exp(-extF(e, soft) * min(1.0, 0.55 / st0) * (1.0 - 0.6 * fe.y) * st); // far edges thin out over a step
     if (a > 0.002) {
