@@ -1,0 +1,6 @@
+# source footage and stills belong to Square Enix, captures are generated
+*.mp4
+reference/
+captures/
+node_modules/
+__pycache__/

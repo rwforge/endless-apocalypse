@@ -1,0 +1,141 @@
+// ---- renderer: textures, passes, one frame
+const UF = ['cam', 'cR', 'cU', 'cF', 'pcam', 'pR', 'pU', 'pF', 'res', 'cres', 'jit', 'num', 'n0', 'n1', 'n2', 'n3', 'n4', 'cl', 'key', 'keyC', 'moon', 'moonC', 'amb', 'bou', 'haz', 'hazC', 'skyC', 'glow', 'belt', 'film', 'lift', 'veil',
+  ['holeA', 8], ['holeB', 8]];
+const UO = {}; let USIZE = 0;
+for (const f of UF) { const [n, k] = Array.isArray(f) ? f : [f, 1]; UO[n] = USIZE; USIZE += 4 * k; }
+const COMMON_HEAD = 'struct U {\n' + UF.map((f) => Array.isArray(f) ? f[0] + ': array<vec4f, ' + f[1] + '>' : f + ': vec4f').join(',\n') + '\n}\n'
+  + '@group(0) @binding(0) var<uniform> u: U;\n@group(0) @binding(1) var sCl: sampler;\n@group(0) @binding(2) var sRep: sampler;\n@group(0) @binding(3) var sAni: sampler;\n' + WGSL.common;
+const UD = new Float32Array(USIZE);
+const set4 = (n, x, y, z, w) => { const o = UO[n]; UD[o] = x; UD[o + 1] = y; UD[o + 2] = z; UD[o + 3] = w; };
+const copy = (n, a, w) => { const o = UO[n]; UD[o] = a[0]; UD[o + 1] = a[1]; UD[o + 2] = a[2]; UD[o + 3] = w === undefined ? (a.length > 3 ? a[3] : 0) : w; };
+// noise tiles: [period km in the loop, period km live, drift upwards in periods a cycle]. In the loop every period divides one lap.
+const TILES = { n0: [96, 96, 0], n1: [48, 71.3, 0], n2: [16, 17.3, 0], n3: [4, 4.27, 0], n4: [96 / 104, 0.913, 0] };
+let tier, tierName, canvas, ctx, FMT, ubo, lbo, mbo, W = 0, H = 0, CW = 0, CH = 0, frameNo = 0, histReset = true, lastFlown = 0;
+const P = {}, HDR = 'rgba16float';
+const JIT = [[-0.25, -0.25], [0.25, 0.25], [0.25, -0.25], [-0.25, 0.25]];
+let hasTS = false, qset, qbuf, qread, NPASS = 12, timing = false;
+
+async function initDevice() {
+  if (!navigator.gpu) throw new Error('This scene needs WebGPU.');
+  const ad = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+  if (!ad) throw new Error('No WebGPU adapter found.');
+  hasTS = ad.features.has('timestamp-query');
+  device = await ad.requestDevice({ requiredFeatures: hasTS ? ['timestamp-query'] : [] });
+  queue = device.queue;
+  device.addEventListener('uncapturederror', (e) => { console.error('GPU: ' + e.error.message); (window.__errors ||= []).push(e.error.message); });
+  FMT = navigator.gpu.getPreferredCanvasFormat();
+  const BU = GPUBufferUsage;
+  ubo = device.createBuffer({ size: USIZE * 4, usage: BU.UNIFORM | BU.COPY_DST });
+  G.lights = lbo = device.createBuffer({ size: S.L.byteLength, usage: BU.STORAGE | BU.COPY_DST });
+  G.mets = mbo = device.createBuffer({ size: S.M.byteLength, usage: BU.STORAGE | BU.COPY_DST });
+  G.sCl = device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' });
+  G.sRep = device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat' });
+  G.sAni = device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat', maxAnisotropy: 8 });
+  const vis = GPUShaderStage.COMPUTE | GPUShaderStage.FRAGMENT | GPUShaderStage.VERTEX;
+  commonBGL = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: vis, buffer: {} }, { binding: 1, visibility: vis, sampler: {} }, { binding: 2, visibility: vis, sampler: {} }, { binding: 3, visibility: vis, sampler: {} }] });
+  commonBG = device.createBindGroup({ layout: commonBGL, entries: [{ binding: 0, resource: { buffer: ubo } }, { binding: 1, resource: G.sCl }, { binding: 2, resource: G.sRep }, { binding: 3, resource: G.sAni }] });
+  if (hasTS) {
+    qset = device.createQuerySet({ type: 'timestamp', count: NPASS * 2 });
+    qbuf = device.createBuffer({ size: NPASS * 16, usage: BU.QUERY_RESOLVE | BU.COPY_SRC });
+    qread = device.createBuffer({ size: NPASS * 16, usage: BU.MAP_READ | BU.COPY_DST });
+  }
+}
+const T2 = 'texture_2d<f32>', T3 = 'texture_3d<f32>', T2U = 'texture_2d<f32>!', O2 = 'texture_storage_2d<rgba16float,write>', O3 = 'texture_storage_3d<rgba16float,write>';
+async function buildPasses() {
+  passes.length = 0; const V = WGSL, F = V.full;
+  const K = { CLOUD_STEPS: tier.steps, STEP_K: tier.stepK };
+  const VOL = { tA0: T3, tA1: T3, tB0: T3, tB1: T3 };
+  P.light = makePass({ name: 'light', compute: true, binds: { tNoise: T3, tWx: T2, lights: 'storage:array<Light>', oA0: O3, oA1: O3, oB0: O3, oB1: O3 }, code: V.field + V.glow + V.light });
+  P.haze = makePass({ name: 'haze', compute: true, binds: { tNoise: T3, ...VOL, oHaze: O3 }, code: V.haze });
+  P.ground = makePass({ name: 'ground', topology: 'triangle-strip', binds: { tLand: T2, tNoise: T3, ...VOL }, code: V.ground, targets: [{ format: HDR }, { format: 'r32float' }], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } });
+  P.cloud = makePass({ name: 'cloud', compute: true, consts: K, binds: { tNoise: T3, tWx: T2, tBlue: T2, tDist: T2U, ...VOL, tHaze: T3, oCloud: O2, oCDist: O2 }, code: 'const LT = array<f32, 3>(0.03, 0.12, 0.40);\nconst LF = array<f32, 3>(0.0, 0.06, 0.10);\n' + V.field + V.cloud });
+  P.resolve = makePass({ name: 'resolve', compute: true, binds: { tCloud: T2, tCDist: T2, tDist: T2U, tHist: T2, oHist: O2 }, code: V.resolve });
+  P.compose = makePass({ name: 'compose', binds: { tNoise: T3, tCl: T2, tDist: T2U, tGround: T2, tHaze: T3 }, code: F + V.sky + V.compose, targets: [{ format: HDR }] });
+  P.meteor = makePass({ name: 'meteor', topology: 'triangle-strip', binds: { mets: 'storage:array<Met>', tNoise: T3, tCl: T2, tCDist: T2, tHaze: T3 }, code: V.meteor, targets: [{ format: HDR, blend: { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] });
+  P.down = makePass({ name: 'down', fs: 'down', binds: { tIn: T2 }, code: F + V.bloom, targets: [{ format: HDR }] });
+  P.up = makePass({ name: 'up', fs: 'up', binds: { tIn: T2 }, code: F + V.bloom, targets: [{ format: HDR, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] });
+  P.post = makePass({ name: 'post', binds: { tHdr: T2, tBloom: T2 }, code: F + V.post, targets: [{ format: FMT }] });
+  await Promise.all(passes.map((p) => p.ready));
+}
+// noise, weather and land: made on the GPU once
+async function bake() {
+  const g = {}, N = WGSL.noisegen;
+  texture('tNoise', 128, 128, 'rgba8unorm', { d: 128, mips: 6 }); texture('tWx', 1024, 1024, HDR, { mips: 8 });
+  texture('tBlue', 64, 64, 'rgba8unorm'); queue.writeTexture({ texture: G['tBlue#'] }, blueNoise(), { bytesPerRow: 256 }, [64, 64]);
+  texture('tLand0', 2048, 2048, HDR); texture('tLand', 2048, 2048, HDR, { mips: 11 });
+  g.noise = makePass({ name: 'gen noise', compute: true, binds: { oNoise: 'texture_storage_3d<rgba8unorm,write>' }, code: N + WGSL.gen_noise });
+  g.wx = makePass({ name: 'gen wx', compute: true, binds: { oWx: O2 }, code: N + WGSL.gen_wx });
+  g.land = makePass({ name: 'gen land', compute: true, binds: { oLand: O2 }, code: N + WGSL.gen_land });
+  g.grad = makePass({ name: 'gen landgrad', compute: true, binds: { tIn: T2, oOut: O2 }, code: WGSL.gen_landgrad });
+  g.mip = makePass({ name: 'mip', compute: true, binds: { tIn: T2, oOut: O2 }, code: WGSL.mip });
+  g.mip3 = makePass({ name: 'mip3', compute: true, binds: { tIn: T3, oOut: 'texture_storage_3d<rgba8unorm,write>' }, code: WGSL.mip3 });
+  await Promise.all(passes.map((p) => p.ready));
+  const run = async (p, map, x, y, z) => { const e = device.createCommandEncoder(), c = e.beginComputePass(); c.setPipeline(p.pipe); c.setBindGroup(0, commonBG); c.setBindGroup(1, bindGroup(p, JSON.stringify(map), map)); c.dispatchWorkgroups(x, y, z || 1); c.end(); queue.submit([e.finish()]); await queue.onSubmittedWorkDone(); };
+  await run(g.noise, { oNoise: 'tNoise@0' }, 32, 32, 32);
+  for (let i = 1; i < 6; i++) { const n = max(1, 32 >> i); await run(g.mip3, { tIn: 'tNoise@' + (i - 1), oOut: 'tNoise@' + i }, n, n, n); }
+  await run(g.wx, { oWx: 'tWx@0' }, 128, 128);
+  await run(g.land, { oLand: 'tLand0' }, 256, 256);
+  await run(g.grad, { tIn: 'tLand0', oOut: 'tLand@0' }, 256, 256);
+  for (const [n, s, m] of [['tWx', 1024, 8], ['tLand', 2048, 11]]) for (let i = 1; i < m; i++) await run(g.mip, { tIn: n + '@' + (i - 1), oOut: n + '@' + i }, max(1, s >> (i + 3)), max(1, s >> (i + 3)));
+}
+function resize(w, h) {
+  if (w === W && h === H) return;
+  W = max(16, w); H = max(16, h); CW = round(W / tier.div); CH = round(H / tier.div);
+  canvas.width = W; canvas.height = H; ctx.configure({ device, format: FMT, alphaMode: 'opaque' });
+  texture('tGround', W, H, HDR, { rt: 1 }); texture('tDist', W, H, 'r32float', { rt: 1 }); texture('depth', W, H, 'depth32float');
+  texture('tCloud', CW, CH, HDR); texture('tCDist', CW, CH, HDR); texture('hist0', W, H, HDR); texture('hist1', W, H, HDR); texture('hdr', W, H, HDR, { rt: 1 });
+  const [vx, vy, vz] = tier.vol; for (const n of ['tA0', 'tA1', 'tB0', 'tB1', 'tHaze']) texture(n, vx, vy, HDR, { d: vz });
+  for (let i = 0; i < tier.bloom; i++) texture('bl' + i, max(1, W >> (i + 1)), max(1, H >> (i + 1)), HDR, { rt: 1 });
+  dropBindGroups(); histReset = true;
+}
+function basis(prev) {
+  const cy = cos(S.yaw), sy = sin(S.yaw), cp = cos(S.pitch), sp = sin(S.pitch), cr = cos(S.roll), sr = sin(S.roll);
+  const fx = sy * cp, fy = sp, fz = cy * cp, rx = cy, rz = -sy;
+  const ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx; // forward x right
+  const tx = tan(S.hfov * 0.5 * DEG) * min(1, (W / H) / (3440 / 1440)), ty = tx * H / W;
+  set4('cF', fx, fy, fz, 0); set4('cR', rx * cr + ux * sr, uy * sr, rz * cr + uz * sr, tx); set4('cU', ux * cr - rx * sr, uy * cr, uz * cr - rz * sr, ty);
+  set4('cam', S.cx, S.ch, 0, 0);
+}
+function uniforms(t) {
+  for (let i = 0; i < 16; i++) UD[UO.pcam + i] = UD[UO.cam + i]; // last frame's camera
+  basis();
+  if (histReset) for (let i = 0; i < 16; i++) UD[UO.pcam + i] = UD[UO.cam + i];
+  UD[UO.pcam + 2] = histReset ? 0 : lastFlown - S.flown; lastFlown = S.flown;
+  // field order of pcam.. follows cam, cR, cU, cF
+  set4('res', W, H, 1 / W, 1 / H); set4('cres', CW, CH, 1 / CW, 1 / CH);
+  const j = JIT[frameNo & 3]; set4('jit', j[0], j[1], fract(frameNo * 0.61803398875), 2 * UD[UO.cU + 3] / H * 1.5);
+  set4('num', S.nL, S.nH, S.nM, histReset ? 1 : 0);
+  for (const n in TILES) { const q = TILES[n], p = LOOP ? q[0] : q[1]; set4(n, 1 / p, fract(S.flown / p), fract(t / CYCLE * q[2]), p); }
+  copy('cl', S.cl); copy('key', S.key); copy('keyC', S.keyC); copy('moon', S.moon, S.moonR); copy('moonC', S.moonC); copy('amb', S.amb); copy('bou', S.bou); copy('haz', S.haz); copy('hazC', S.hazC);
+  copy('skyC', S.sky); copy('glow', S.glow); set4('belt', S.belt[0], S.belt[1], 0, 0); { const p = 2 * (LOOP ? TILES.n2[0] : TILES.n2[1]); set4('veil', S.veil, fract(S.flown / p), 0, 0); } set4('film', S.exposure * settings.brightness, S.bloom, 0, 0); copy('lift', S.lift);
+  UD.set(S.HA, UO.holeA); UD.set(S.HB, UO.holeB);
+  queue.writeBuffer(ubo, 0, UD); if (S.nL) queue.writeBuffer(lbo, 0, S.L, 0, S.nL * 8); if (S.nM) queue.writeBuffer(mbo, 0, S.M, 0, S.nM * 12);
+}
+const TNAMES = ['light', 'haze', 'ground', 'cloud', 'resolve', 'compose', 'bloom', 'post'];
+const tsw = (i) => timing && hasTS ? { querySet: qset, beginningOfPassWriteIndex: i * 2, endOfPassWriteIndex: i * 2 + 1 } : undefined;
+function compute(e, ti, p, key, map, x, y, z) {
+  const c = e.beginComputePass({ timestampWrites: tsw(ti) }); c.setPipeline(p.pipe); c.setBindGroup(0, commonBG); c.setBindGroup(1, bindGroup(p, key, map)); c.dispatchWorkgroups(x, y, z || 1); c.end();
+}
+const att = (view, load) => ({ view, loadOp: load || 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] });
+function draw(t) {
+  scene(t); uniforms(t);
+  const e = device.createCommandEncoder(), [vx, vy, vz] = tier.vol, a = frameNo & 1, cl = 'hist' + (1 - a);
+  compute(e, 0, P.light, 'a', null, ceil(vx / 4), ceil(vy / 4), ceil(vz / 4));
+  compute(e, 1, P.haze, 'a', null, ceil(vx / 8), ceil(vy / 8));
+  let r = e.beginRenderPass({ colorAttachments: [att(G.tGround), att(G.tDist)], depthStencilAttachment: { view: G.depth, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'discard' }, timestampWrites: tsw(2) });
+  r.setPipeline(P.ground.pipe); r.setBindGroup(0, commonBG); r.setBindGroup(1, bindGroup(P.ground, 'a')); r.draw(2202, 900); r.end();
+  compute(e, 3, P.cloud, 'a', { oCloud: 'tCloud', oCDist: 'tCDist' }, ceil(CW / 8), ceil(CH / 8));
+  compute(e, 4, P.resolve, 'r' + a, { tHist: 'hist' + a, oHist: cl }, ceil(W / 8), ceil(H / 8));
+  r = e.beginRenderPass({ colorAttachments: [att(G.hdr)], timestampWrites: tsw(5) });
+  r.setBindGroup(0, commonBG); r.setPipeline(P.compose.pipe); r.setBindGroup(1, bindGroup(P.compose, 'c' + a, { tCl: cl })); r.draw(3);
+  if (S.nM) { r.setPipeline(P.meteor.pipe); r.setBindGroup(1, bindGroup(P.meteor, 'm' + a, { tCl: cl })); r.draw(4, S.nM); }
+  r.end();
+  const nb = tier.bloom;
+  for (let i = 0; i < nb; i++) { r = e.beginRenderPass({ colorAttachments: [att(G['bl' + i])], timestampWrites: i ? undefined : tsw(6) }); r.setBindGroup(0, commonBG); r.setPipeline(P.down.pipe); r.setBindGroup(1, bindGroup(P.down, i, { tIn: i ? 'bl' + (i - 1) : 'hdr' })); r.draw(3); r.end(); }
+  for (let i = nb - 1; i > 0; i--) { r = e.beginRenderPass({ colorAttachments: [att(G['bl' + (i - 1)], 'load')] }); r.setBindGroup(0, commonBG); r.setPipeline(P.up.pipe); r.setBindGroup(1, bindGroup(P.up, i, { tIn: 'bl' + i })); r.draw(3); r.end(); }
+  r = e.beginRenderPass({ colorAttachments: [att(ctx.getCurrentTexture().createView())], timestampWrites: tsw(7) });
+  r.setBindGroup(0, commonBG); r.setPipeline(P.post.pipe); r.setBindGroup(1, bindGroup(P.post, 'p', { tHdr: 'hdr', tBloom: 'bl0' })); r.draw(3); r.end();
+  if (timing && hasTS) { e.resolveQuerySet(qset, 0, NPASS * 2, qbuf, 0); e.copyBufferToBuffer(qbuf, 0, qread, 0, NPASS * 16); }
+  queue.submit([e.finish()]); frameNo++; histReset = false;
+}
+const ceil = Math.ceil;

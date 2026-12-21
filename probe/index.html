@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>WebGPU probe</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05060a; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  main { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 720px; padding: 32px 40px;
+         background: rgba(5, 6, 10, .82); color: #e8e6e3; font: 20px/1.55 Consolas, monospace; white-space: pre; }
+  h1 { margin: 0 0 12px; font-size: 44px; line-height: 1.2; }
+  .ok { color: #7be08a; } .bad { color: #ff6b5e; }
+</style>
+<canvas id="c"></canvas>
+<main><h1 id="v">Testing...</h1><div id="o"></div></main>
+<script>
+// Answers one question: does this browser draw with WebGPU? Assigned at the top level, or Wallpaper Engine's first events are missed.
+let weFps = 'not reported';
+window.wallpaperPropertyListener = { applyGeneralProperties(p) { if (p.fps) { weFps = p.fps; show(); } } };
+const info = {};
+function show() {
+  info['Wallpaper Engine FPS setting'] = weFps;
+  document.getElementById('o').textContent = Object.entries(info).map(([k, v]) => k.padEnd(30) + v).join('\n');
+}
+function verdict(ok, text) { const v = document.getElementById('v'); v.textContent = text; v.className = ok ? 'ok' : 'bad'; document.title = text; }
+(async () => {
+  info['Host'] = window.wallpaperRegisterAudioListener ? 'Wallpaper Engine' : 'ordinary browser';
+  info['Chromium'] = (navigator.userAgent.match(/Chrome\/([\d.]+)/) || [])[1];
+  info['Page size'] = innerWidth + ' x ' + innerHeight + ', devicePixelRatio ' + devicePixelRatio;
+  show();
+  if (!navigator.gpu) return verdict(false, 'WebGPU: NOT EXPOSED');
+  const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+  if (!adapter) return verdict(false, 'WebGPU: NO ADAPTER');
+  info['Adapter'] = adapter.info.vendor + ' ' + adapter.info.architecture + (adapter.info.isFallbackAdapter ? ' (software fallback)' : '');
+  for (const f of ['timestamp-query', 'shader-f16', 'subgroups', 'float32-filterable']) info[f] = adapter.features.has(f) ? 'yes' : 'no';
+  const device = await adapter.requestDevice();
+  const canvas = document.getElementById('c'), ctx = canvas.getContext('webgpu'), format = navigator.gpu.getPreferredCanvasFormat();
+  canvas.width = innerWidth; canvas.height = innerHeight; ctx.configure({ device, format });
+  const module = device.createShaderModule({ code: `
+    @group(0) @binding(0) var<uniform> u: vec4f;
+    @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+      return vec4f(vec2f(f32((i << 1u) & 2u), f32(i & 2u)) * 2.0 - 1.0, 0.0, 1.0); }
+    @fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f {
+      let q = p.xy / u.xy; let g = 0.5 + 0.5 * sin(q.x * 6.0 + u.z + 2.0 * sin(q.y * 4.0 - u.z * 0.6));
+      return vec4f(mix(vec3f(0.08, 0.10, 0.17), vec3f(0.69, 0.31, 0.16), g * q.y), 1.0); }` });
+  const pipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module }, fragment: { module, targets: [{ format }] } });
+  const ubo = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const bind = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ubo } }] });
+  const errors = []; device.addEventListener('uncapturederror', e => errors.push(e.error.message));
+  const u = new Float32Array(4); let n = 0, t0 = performance.now();
+  function frame(now) {
+    u[0] = canvas.width; u[1] = canvas.height; u[2] = now / 1000; device.queue.writeBuffer(ubo, 0, u);
+    const enc = device.createCommandEncoder();
+    const pass = enc.beginRenderPass({ colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store' }] });
+    pass.setPipeline(pipeline); pass.setBindGroup(0, bind); pass.draw(3); pass.end(); device.queue.submit([enc.finish()]);
+    if (++n === 120) {
+      info['Frames per second'] = Math.round(119000 / (performance.now() - t0)); show();
+      errors.length ? verdict(false, 'WebGPU: DRAW ERROR') : verdict(true, 'WebGPU: WORKS');
+      if (errors.length) { info['Error'] = errors[0].slice(0, 120); show(); }
+    }
+    if (n === 1) t0 = performance.now();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame); show();
+})().catch(e => { info['Error'] = String(e).slice(0, 120); show(); verdict(false, 'WebGPU: FAILED'); });
+</script>
+</html>
