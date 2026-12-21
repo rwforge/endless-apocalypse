@@ -1,10 +1,23 @@
 // One headless Chrome at below-normal priority, driven over the DevTools protocol. Closed when done.
 import { spawn } from 'node:child_process';
-import { readFileSync, rmSync, mkdtempSync, existsSync } from 'node:fs';
+import { readFileSync, rmSync, mkdtempSync, existsSync, writeFileSync } from 'node:fs';
 import os from 'node:os'; import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// one at a time on this machine: whoever comes second waits for the first to close
+const LOCK = path.join(os.tmpdir(), 'wall.lock');
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+const unlock = () => { try { if (+readFileSync(LOCK, 'utf8') === process.pid) rmSync(LOCK, { force: true }); } catch {} };
+async function lock() {
+  for (let i = 0; i < 1200; i++) {
+    try { writeFileSync(LOCK, String(process.pid), { flag: 'wx' }); process.on('exit', unlock); return; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+    let pid = 0; try { pid = +readFileSync(LOCK, 'utf8'); } catch {} if (pid && !alive(pid)) { try { rmSync(LOCK, { force: true }); } catch {} continue; }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error('another capture still holds ' + LOCK);
+}
 export async function openPage(query, w = 3440, h = 1440) {
+  await lock();
   os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL); // Chrome inherits it
   const dir = mkdtempSync(path.join(os.tmpdir(), 'wall-'));
   const exe = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -29,7 +42,7 @@ export async function openPage(query, w = 3440, h = 1440) {
   };
   const send = (method, params = {}) => new Promise((r, j) => { const n = ++id; wait.set(n, [r, j]); ws.send(JSON.stringify({ id: n, method, params })); });
   const evaluate = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
-  const close = async () => { try { await Promise.race([send('Browser.close'), new Promise((r) => setTimeout(r, 2000))]); } catch {} try { proc.kill(); } catch {} await new Promise((r) => setTimeout(r, 400)); try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {} };
+  const close = async () => { try { await Promise.race([send('Browser.close'), new Promise((r) => setTimeout(r, 2000))]); } catch {} try { proc.kill(); } catch {} await new Promise((r) => setTimeout(r, 400)); try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {} unlock(); };
   const goto = async (query) => {
     await send('Page.navigate', { url: pathToFileURL(path.join(ROOT, 'index.html')).href + '?driven&' + query });
     for (let i = 0; i < 300; i++) { await new Promise((r) => setTimeout(r, 100)); const s = await evaluate('window.__failed ? "fail:" + window.__failed : window.__ready ? "ok" : ""').catch(() => ''); if (s === 'ok') return; if (s) throw new Error(s + '\n' + logs.join('\n')); }

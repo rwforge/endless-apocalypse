@@ -66,7 +66,7 @@ struct O { @location(0) c: vec4f, @location(1) d: vec4f }
   // the dusty flats shine a little where they face the horizon
   let fr = pow(1.0 - sat(dot(-rd, n)), 4.0) * flat_;
   c += (u.hazC.rgb * 0.5 + u.amb.rgb * 0.5) * fr * u.lit.z;
-  for (var i = 0u; i < u32(u.num.x) && i < 48u; i++) {
+  for (var i = 0u; i < u32(u.num.x) && i < 96u; i++) {
     let L = lights[i]; let w = L.p.xyz - v.p; let r2 = dot(w, w);
     if (r2 > L.c.w * L.c.w) { continue; }
     let r = sqrt(r2); let wd = w / r; let edge = 1.0 - r / L.c.w; let I = L.c.rgb * edge * edge / (r2 + L.p.w * L.p.w);

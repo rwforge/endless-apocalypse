@@ -26,7 +26,7 @@ fn carve(p: vec3f, d0: f32) -> f32 { // wells
   for (var i = 0; i < 3; i++) {
     let a = u.openA[i]; let b = u.openB[i]; if (b.z <= 0.0) { continue; }
     let v = p - camPos(); let l = length(v); let o = vec2f((v.x * a.x - v.z * a.y) / l, v.y / l - a.z);
-    let n = textureSampleLevel(tNoise, sRep, vec3f(o.x * 0.9, o.y * 1.5 + a.w, u.n2.y * 0.5 + b.w), 1.0);
+    let n = textureSampleLevel(tNoise, sRep, vec3f(o.x * 0.9, o.y * 1.5 + a.w, u.n0.y * 2.0 + b.w), 1.0);
     let low = select(1.0, 0.80, o.y < 0.0); let n2 = textureSampleLevel(tNoise, sRep, vec3f(o.x * 3.6, o.y * 7.0 + a.w, u.n2.y + b.w), 0.0);
     let q = length(o / vec2f(b.x, b.y * low)); let od = (q - b.z * (0.60 + 0.75 * n.z + 0.35 * (n.w - 0.5) + 0.50 * (n2.w - 0.5))) * min(b.x, b.y) * l * 0.42; d = min(d, od); veil = max(veil, b.z * smoothstep(3.4, 0.4, od));
   }

@@ -7,7 +7,7 @@ fn smax(a: f32, b: f32, k: f32) -> f32 { let h = max(k - abs(a - b), 0.0) / k; r
 fn plumeAt(p: vec3f, pl: Plume, foot: f32, detail: bool) -> vec4f {
   let R = pl.a.w; let age = pl.b.x; let sd = pl.b.y;
   let hr = altitude(p) - pl.c.x; let h = max(hr, 0.0); let lean = vec2f(pl.b.w, 0.35 * pl.b.w) * 0.006 * age * h; let q3 = vec3f(p.x - pl.a.x - lean.x, h, p.z - pl.a.z - lean.y) / R;
-  let quick = 1.0 + 0.9 * pl.c.w; let out = 1.0 - exp(-age * quick / 9.0); let up = (1.0 - exp(-age * quick / 7.0)) * (1.0 + age * 0.010); let gone = smoothstep(20.0, 46.0, age);
+  let quick = 1.0 + 0.9 * pl.c.w; let out = 1.0 - exp(-age * quick / 9.0); let up = (1.0 - exp(-age * quick / 7.0)) * (1.0 + age * 0.010); let gone = smoothstep(18.0, 40.0, age);
   let rho = length(q3.xz);
   // separate towers of rolling dust round the strike, unequal in height, with gaps between them
   var e0 = -9.0;
@@ -19,7 +19,7 @@ fn plumeAt(p: vec3f, pl: Plume, foot: f32, detail: bool) -> vec4f {
     e0 = smax(e0, r * mix(0.80, 1.18, k * k) - length(q3 - base - ab * k), 0.24);
   }
   let rb = 0.8 + 3.6 * (1.0 - exp(-age / 11.0)); // the surge along the ground
-  e0 = smax(e0, (0.34 + 0.16 * out) - length(vec2f(max(rho - rb * 0.72, 0.0) * 0.55, max(h / R, 0.0))), 0.4);
+  e0 = smax(e0, (0.34 + 0.16 * out) - length(vec2f(max(rho - rb * 0.72, 0.0) * 0.55, max(h / R, 0.0))), 0.4) - 1.2 * exp(-age / 0.22); // it bursts out of the point of contact
   // the standing column of fire, where there is one: how far it is, so the march looks for it above the dust as well
   let pil = pl.c.w; let Hf = (pl.b.z / R) * (1.0 - exp(-age / 1.6)) * mix(exp(-age / 4.2), 1.0, pil);
   let dc = select(9.0, max(rho - 1.9, h / R - Hf * 1.30), pil > 0.0 && age < 19.0);
@@ -35,9 +35,10 @@ fn plumeAt(p: vec3f, pl: Plume, foot: f32, detail: bool) -> vec4f {
     let o = textureSampleLevel(tNoise, sRep, (l + (m.zwy - 0.5) * 0.08) * 1.9 + sd * 2.0, log2(max(foot / R * 1.9 * 128.0, 1.0)));
     e += (o.x - 0.45) * 0.15; cav *= 0.45 + 0.55 * smoothstep(0.18, 0.78, o.x);
   }
+  e -= 3.2 * smoothstep(30.0, 43.5, age); // nothing is left when scene.js drops it at 44 s
   e -= gone * (0.45 + 2.2 * (1.0 - smoothstep(0.25, 0.75, n.w * 0.6 + m.w * 0.4)));
   // fire: a ball at first, then a column that stands in the dust and burns out; after that a glow deep in the creases
-  let y = max(h / R, 0.0); let burst = exp(-age / 0.9); let rf = (0.30 + 0.80 * exp(-y * 1.4) * (1.0 - exp(-age / 0.22))) * (1.0 + 0.4 * exp(-age / 2.0) + 0.7 * burst);
+  let y = max(h / R, 0.0); let burst = exp(-age / 0.9); let rf = (1.0 - exp(-age / 0.10)) * (0.30 + 0.80 * exp(-y * 1.4) * (1.0 - exp(-age / 0.22))) * (1.0 + 0.4 * exp(-age / 2.0) + 0.7 * burst);
   let core = min(rf - rho + (n.x - 0.5) * 0.9 + (m.x - 0.5) * 0.55, (Hf - y) * 0.5 + (n.w - 0.5));
   var heat = smoothstep(-0.05, 0.50, core) * exp(-age / 5.0) * (1.5 + 1.0 * burst); e = max(e, core - 0.05 - age * 0.09);
   if (dc <= 0.12) { // the standing column: torn edges that race upwards, wider towards the top

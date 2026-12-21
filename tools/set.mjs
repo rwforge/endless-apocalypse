@@ -12,7 +12,7 @@ try {
   for (const [n, s, d] of STRIPS) { for (let i = 0; i < 8; i++) { await pg.evaluate('__shot(' + (s + i * d) + ',6)'); await save('_' + n + i + '.png'); } }
   for (const t of CYCLE) { await pg.evaluate('__shot(' + t + ',5)'); await save('_cycle' + t + '.png'); }
   await pg.goto('loop=1'); await pg.evaluate('__shot(0,6)'); await save('_loop0.png'); await pg.evaluate('__shot(240,6)'); await save('_loop240.png');
-  const speeds = await pg.evaluate('__speeds()'); console.log(speeds);
+  const speeds = await pg.evaluate('__speeds()'); console.log(speeds); console.log(await pg.evaluate('__count()'));
   const err = await pg.evaluate('window.__errors||[]'); if (err.length) console.log('GPU ERRORS ' + err[0]);
 } finally { await pg.close(); }
 for (const [n, s, d] of STRIPS) py('tools/crop.py', 'captures/' + name + '/strip_' + n + '.png', '860', '360', ...Array.from({ length: 8 }, (_, i) => 'captures/' + name + '/_' + n + i + '.png||' + (s + i * d).toFixed(1) + ' s'));

@@ -54,6 +54,9 @@ window.__bench = async (t, n = 40) => {
 };
 // strikes nearer than 60 km between two times, for choosing what to look at
 window.__near = (a, b) => { const r = []; for (let t = a; t < b; t += 0.5) { scene(t); for (let i = 0; i < S.nP; i++) { const o = i * 12; if (S.P[o + 6] > 0 && S.P[o + 4] < 0.5 && S.P[o + 2] < 60) r.push([+(t - S.P[o + 4]).toFixed(1), +S.P[o].toFixed(1), +S.P[o + 2].toFixed(1), +S.P[o + 3].toFixed(2)]); } } return r; };
+// the most of everything at once over a cycle, and what found its list full
+window.__count = () => { DROP.fill(0); const m = [0, 0, 0, 0, 0]; for (let t = 0; t < 240; t += 0.25) { scene(t); [S.nL, S.nM, S.nH, S.nC, S.nP].forEach((v, i) => { m[i] = max(m[i], v); }); }
+  return 'most at once (turned away): ' + ['lights', 'meteors', 'wells', 'craters', 'dust and trails'].map((n, i) => n + ' ' + m[i] + ' of ' + [MAXL, MAXM, MAXH, MAXC, MAXP][i] + ' (' + DROP[i] + ')').join(', '); };
 // how fast meteors cross the screen: medium ones in 16:9 frame widths a second, near ones in frame heights a second, first and last sight
 window.__speeds = () => {
   const at = (t) => { scene(t); uniforms(t); const m = new Map(), c = UO.cam, dt = (v, k) => v[0] * UD[UO[k]] + v[1] * UD[UO[k] + 1] + v[2] * UD[UO[k] + 2];
