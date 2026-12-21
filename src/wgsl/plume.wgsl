@@ -23,7 +23,7 @@ fn plumeAt(p: vec3f, pl: Plume, foot: f32, level: i32) -> vec4f {
   let rb = 0.8 + 3.6 * (1.0 - exp(-age / 11.0)); // the surge along the ground
   e0 = smax(e0, (0.34 + 0.16 * out) - length(vec2f(max(rho - rb * 0.72, 0.0) * 0.55, max(h / R, 0.0))), 0.4) - 1.2 * exp(-age / 0.22); // it bursts out of the point of contact
   // the standing column of fire, where there is one: how far it is, so the march looks for it above the dust as well
-  let pil = pl.c.w; let Hf = (pl.b.z / R) * (1.0 - exp(-age / 1.6)) * mix(exp(-age / 4.2), 1.0 - 0.80 * smoothstep(8.5, 17.0, age), pil); // it sinks back as it burns out
+  let pil = pl.c.w; let Hf = (pl.b.z / R) * (1.0 - exp(-age / 1.6)) * mix(exp(-age / 4.2), 1.0 - 0.86 * smoothstep(5.0, 12.5, age), pil); // it sinks back as it burns out
   let dc = select(9.0, max(rho - 1.9, h / R - Hf * 1.30), pil > 0.0 && age < 19.0);
   if (e0 < -1.0 && dc > 0.12) { return vec4f(max(e0 + 0.85, -dc) * R, 0.0, 1.0, h / R); }
   // the lobes climb with the dust and turn over

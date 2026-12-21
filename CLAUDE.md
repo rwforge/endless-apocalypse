@@ -7,6 +7,8 @@ These win over `PROMPT.md` where they differ.
 - **No cloud below us and no cloud towers.** Below is land: ridges, plains, craters; only thin mist in the valleys. The one cloud layer is the
   overcast above. Towers and the lower deck were built in milestone 1 and dropped.
 - **No violet rings and no sparks on the moon.** Built in milestone 4 and dropped: arbitrary, detached from the scene. Tears took their place.
+- **The dragon is sealed inside the moon** and breaks out; the massive strikes are its flare-outs. Colossal, far away, very fast. No small fireballs.
+- **The moon sinks** through the whole cycle and sets burning. It never flies off.
 - **Clouds react to the strikes.** The overcast is thick and already open in places; meteors come down through and in front of those wells and
   light their walls.
 - **Large, dusty impacts below** are the main spectacle. All dust comes from an impact.
@@ -18,6 +20,8 @@ These win over `PROMPT.md` where they differ.
 - `src/wgsl/field.wgsl` the overcast, shared by the light volume and the cloud march. `light.wgsl` fills the light volume, `haze.wgsl` sums the
   air, `cloud.wgsl` marches overcast and plumes, `plume.wgsl` is an impact's dust and fire, `resolve.wgsl` upsamples with history.
 - `sparks.wgsl` the sparks round a fire column, `arcs.wgsl` thrown debris, `sky.wgsl` moon, its pieces and the glow behind a tear.
+- `src/dragon.js` its skeleton and skin, posed from time; `dragon.wgsl` its hide, `dragonput.wgsl` puts it behind the cloud. Its flight, flare-outs and the
+  massive strikes are `dragon()` and `flares()` in `scene.js`. `node tools/dragon.mjs <dir> <yaw> <pitch> <roll>` draws eight poses as silhouettes.
 - `gen_*.wgsl` make noise, weather and land once at start. `ground.wgsl` draws the land, `scar.wgsl` new craters into a map laid out like the view,
   `gtaa.wgsl` smooths the land, `post.wgsl` is the film curve.
 - `node build.mjs` joins it all into `index.html`, which is the product.

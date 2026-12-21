@@ -77,7 +77,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     if (pl.i >= 0) {
       // dust: thick, brown, lit by the volume from outside and by its own fire from within
       let P = plumes[pid[pl.i]]; let R = P.a.w; let sp = max(st, select(0.075, 0.03, P.b.z < 0.0) * R); let heat = pl.v.y; let trail = P.b.z < 0.0; let thin = select(mix(1.0, 0.50, smoothstep(12.0, 40.0, P.b.x)), max(mix(0.80, 0.15, smoothstep(0.5, 13.0, pl.v.w)), 0.62 * pl.c), trail);
-      let ex = u.cl.x * 0.75 * smoothstep(0.0, max(select(0.10, mix(0.28, 0.55, pl.c), trail) * R, st0 * 0.7), e) * (0.015 + 0.985 * thin * thin) * min(1.0, 0.7 / st0);
+      let ex = u.cl.x * 0.75 * smoothstep(0.0, max(select(mix(0.10, 0.34, smoothstep(14.0, 36.0, P.b.x)), mix(0.28, 0.55, pl.c), trail) * R, st0 * 0.7), e) * (0.015 + 0.985 * thin * thin) * min(1.0, 0.7 / st0);
       let a = 1.0 - exp(-ex * sp);
       if (a > 0.002) {
         let q = vec3f(uv, volW(t)); let a0 = textureSampleLevel(tA0, sCl, q, 0.0); let a1 = textureSampleLevel(tA1, sCl, q, 0.0); let b0 = textureSampleLevel(tB0, sCl, q, 0.0); let b1 = textureSampleLevel(tB1, sCl, q, 0.0);

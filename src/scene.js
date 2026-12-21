@@ -200,14 +200,14 @@ function flares(t) {
     const tf = j * per + FLARES[f] - off, a = t - tf; if (a < -1.5 || a > 150) continue;
     flyTo(FLARES[f], DF); const ox = DF[0], oz = DF[2] + 0, oy = yAt(DF[1], ox, oz), id = slotId(j, 1) * 32 + f * 8;
     if (a < 13) { // the flare itself: light, a wave through the overcast, a burst in the sky, sparks
-      const s = smooth(-1.5, 0.6, a) * exp(-max(a, 0) / 3.4) * (1 - smooth(10, 13, a)), I = 6000 * s, l = 1 / sqrt((ox - S.cx) ** 2 + (oy - S.ch) ** 2 + oz * oz);
+      const s = smooth(-1.5, 0.6, a) * exp(-max(a, 0) / 3.4) * (1 - smooth(10, 13, a)), I = 3900 * s, l = 1 / sqrt((ox - S.cx) ** 2 + (oy - S.ch) ** 2 + oz * oz);
       light(ox, oy - 4, oz, 15, I, I * 0.27, I * 0.060, 240); put(S.flare, (ox - S.cx) * l, (oy - S.ch) * l, oz * l, s); S.flareAge = max(a, 0); S.flareSeed = f * 3.7;
       if (a > 0) { shock(2, ox, oz, 3.4 * a, 2.6 * smooth(0, 2, a) * (1 - smooth(6, 12.5, a))); if (a < 10.5) for (let m = -1; m < 2; m += 2) fan(ox + m * 9, oy, oz, a, hash(id, m + 5, 97), m * 0.80, 0.55, -0.25); }
     }
     const n = 5 + (f === 1 ? 1 : 0);
     for (let k = 0; k < n; k++) { // what it throws
-      const great = f === 1 && k === 2, R = great ? 4.6 : 2.3 + 0.8 * hash(id + k, SEED, 111), slow = great ? 0.42 : 0.62, T = great ? 12.5 : 9 + 3.5 * hash(id + k, SEED, 112), age = a - T, side = (k + 0.5) / n * 2 - 1;
-      const xi = great ? -36 : ox * 0.45 + side * 82 + 16 * (hash(id + k, SEED, 113) - 0.5), zi = great ? 150 : 104 + 50 * hash(id + k, SEED, 114), z = zi - SPEED * age, sd = hash(id + k, SEED, 115); if (a < 0 || z < 5) continue;
+      const great = f === 1 && k === 2, R = great ? 4.6 : 2.3 + 0.8 * hash(id + k, SEED, 111), slow = great ? 0.42 : 0.62, T = great ? 12.5 : 9 + 3.5 * hash(id + k, SEED, 112), age = a - T, side = (k + 0.5) / n * 2 - 1, group = (k < n / 2 ? -1 : 1) * (34 + 26 * hash(id + (k < n / 2 ? 0 : 1), SEED, 116)); // two groups, not a row of torches
+      const xi = great ? -36 : ox * 0.45 + group + 34 * (hash(id + k, SEED, 113) - 0.5), zi = great ? 150 : 104 + 50 * hash(id + k, SEED, 114), z = zi - SPEED * age, sd = hash(id + k, SEED, 115); if (a < 0 || z < 5) continue;
       const wx_ = ox + side * 26, wy_ = oy + 3 + 7 * abs(side); // from along the wings
       const h0 = landAt(xi, z), y0 = yAt(h0 + 0.2, xi, z), vx = xi - wx_, vy = y0 - wy_, vz = zi - oz, L = sqrt(vx * vx + vy * vy + vz * vz), dx = vx / L, dy = vy / L, dz = vz / L, v = L / T, w = R / 4.6;
       if (age < 0) { // on its way: slow to the eye, a trail that hangs in the air
@@ -231,8 +231,8 @@ function dragon(t, tc0) {
   for (let q = 0; q < 4; q++) { // four moments inside half a frame: motion blur
     const s = tc - q * 0.125 / settings.fps, p = PI + TAU * (s - FLARES[0]) / BEAT, unfold = smooth(141, 149, s), amp = mix(0.25, 1, smooth(142, 147, s)); if (!flyTo(s, DP)) flyTo(tc, DP); const px = DP[0], py = yAt(DP[1], DP[0], DP[2]), pz = DP[2];
     flyTo(max(s - 0.8, FLIGHT[0][0]), DF); const ax = DF[0], ay = DF[1], az = DF[2]; const ahead = flyTo(s + 0.8, DF); let fx = ahead ? DF[0] - ax : px - ax, fy = ahead ? DF[1] - ay : DP[1] - ay, fz = ahead ? DF[2] - az : pz - az, l = sqrt(fx * fx + fy * fy + fz * fz) || 1; fx /= l; fy = fy / l + 0.16; fz /= l;
-    const rear = 1 - smooth(150.5, 157, s); fx = mix(fx, 0.52, rear); fy = mix(fy, 0.72, rear); fz = mix(fz, -0.44, rear); l = sqrt(fx * fx + fy * fy + fz * fz); fx /= l; fy /= l; fz /= l; // it rises out of the shell upright, its chest towards us, then lies down into its flight
-    const turn = flyTo(s + 2.5, DF) ? clamp(((DF[0] - px) * fz - (DF[2] - pz) * fx) * 0.020, -0.55, 0.55) : 0, roll = (turn - 0.42 * (fx > 0 ? -1 : 1)) * (1 - rear), cr = cos(roll), sr = sin(roll);
+    const rear = 1 - smooth(150.5, 157, s); fx = mix(fx, 0.36, rear); fy = mix(fy, 0.72, rear); fz = mix(fz, -0.56, rear); l = sqrt(fx * fx + fy * fy + fz * fz); fx /= l; fy /= l; fz /= l; // it rises out of the shell upright, its chest towards us, then lies down into its flight
+    const turn = flyTo(s + 2.5, DF) ? clamp(((DF[0] - px) * fz - (DF[2] - pz) * fx) * 0.020, -0.55, 0.55) : 0, roll = (turn + 0.42 * clamp(fx * 2.2, -1, 1)) * (1 - rear), cr = cos(roll), sr = sin(roll);
     let rx = fz, rz = -fx; l = sqrt(rx * rx + rz * rz) || 1; rx /= l; rz /= l; const ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx, Rx = rx * cr + ux * sr, Ry = uy * sr, Rz = rz * cr + uz * sr, Ux = ux * cr - rx * sr, Uy = uy * cr, Uz = uz * cr - rz * sr;
     D.n = dragonPose(p, amp, s * 0.7, 0.3 * sin(s * 0.35), unfold, rear); const o0 = q * DV * 8;
     for (let i = 0; i < D.n; i++) { const o = i * 4, x = dragonV[o] * DRAGON, y = dragonV[o + 1] * DRAGON, z = dragonV[o + 2] * DRAGON, w = o0 + o * 2, n0 = dragonN[o], n1 = dragonN[o + 1], n2 = dragonN[o + 2]; if (dragonV[o + 3] === 1) { DG[w + 4] = n0; DG[w + 5] = n1; DG[w + 6] = 0; } else { DG[w + 4] = Rx * n0 + Ux * n1 + fx * n2; DG[w + 5] = Ry * n0 + Uy * n1 + fy * n2; DG[w + 6] = Rz * n0 + Uz * n1 + fz * n2; } DG[w + 7] = dragonN[o + 3]; DG[w] = px + Rx * x + Ux * y + fx * z; DG[w + 1] = py + Ry * x + Uy * y + fy * z; DG[w + 2] = pz + Rz * x + Uz * y + fz * z; DG[w + 3] = dragonV[o + 3]; }
@@ -247,7 +247,7 @@ let HOLD_ON = false, HOT = 0; const S0 = +(Q.get('at') || 0);
 function scene(t) {
   HOLD_ON = HOLD[Q.get('phase') || settings.phase] !== undefined;
   const tc = cycleTime(t), b = beltAt(tc), w = TAU / CYCLE; S.tc = tc; S.belt = b; S.nL = S.nM = S.nH = S.nC = S.nP = 0;
-  S.flown = S0 + SPEED * t; S.exposure = 1.18 + 0.60 * smooth(110, 40, b) * smooth(-75, -35, b);
+  S.flown = S0 + SPEED * t; S.exposure = 1.18 + 0.60 * smooth(110, 40, b) * smooth(-75, -35, b) - 0.34 * smooth(143, 150, tc) * (1 - smooth(186, 205, tc)); // darker while the sky itself burns
   // ---- camera: level flight, a slow drift, the horizon 30% down over dark and burnt land and 60% down under the rain
   S.cx = 2.2 * sin(w * t) + 0.7 * sin(3 * w * t + 1); S.ch = 11.6 + 0.35 * sin(2 * w * t + 2); S.yaw = (1.6 * sin(w * t + 4) + 0.6 * sin(4 * w * t)) * DEG; S.roll = (1.5 * sin(2 * w * t + 0.5) + 0.7 * sin(5 * w * t)) * DEG;
   const up = smooth(74, 132, tc) * (1 - smooth(172, 222, tc)), line = 0.30 + 0.30 * up, ty = tan(37.5 * DEG) * 1440 / 3440;
@@ -260,7 +260,7 @@ function scene(t) {
   // ---- the moon: a glow in the overcast, its lower edge, then all of it; the shell cracks, and all the while it sinks, until the
   // horizon takes it, still burning. It never stops and never hurries: 0.05 degrees a second at first, 0.24 at the end
   const m = max(tc - 80, 0), el = 8.5 - 0.055 * m - 0.00058 * m * m, rise = smooth(80, 104, tc), full = smooth(98, 124, tc), low = smooth(-14, -5, el); S.crack = 0.92 * smooth(110, 143, tc); S.burst = smooth(142, 151, tc);
-  aim(S.moon, 7.5, el); const mb = rise * low * (1.25 + 0.45 * S.crack), wr = mix(0.80, 0.72, S.crack); put(S.moonC, wr * mb, mix(0.070, 0.125, S.crack) * mb, mix(0.062, 0.032, S.crack) * mb, smooth(80, 84, tc) * (1 - smooth(238, 240, tc)));
+  aim(S.moon, 7.5, el); const mb = rise * low * (1.25 + 0.45 * S.crack), wr = mix(0.80, 0.72, S.crack); put(S.moonC, wr * mb, mix(0.078, 0.120, S.crack) * mb, mix(0.034, 0.024, S.crack) * mb, smooth(84, 95, tc) * (1 + 1.3 * smooth(0, -9, el)) * (1 - smooth(238, 240, tc)));
 
   lerp3(S.amb, hot * 0.8, 0.0105, 0.0062, 0.0100); lerp3(S.bou, hot * 0.8, 0.0150, 0.0052, 0.0050); lerp3(S.hazC, hot * 0.7, 0.030, 0.0100, 0.0065); lerp3(S.sky, hot, 0.050, 0.017, 0.016);
   const gl = hot * 0.55 + after * 0.62 * smooth(-150, -60, b); put(S.glow, 1.0 * gl, 0.140 * gl, 0.020 * gl, gl);

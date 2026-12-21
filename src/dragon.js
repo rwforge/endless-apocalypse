@@ -20,7 +20,7 @@ function horn(x, y, z, dx, dy, dz, bx, by, bz, len, r, k) {
 function limb(ax, ay, az, bx, by, bz, r0, r1, k) { const f = dn; let tx = bx - ax, ty = by - ay, tz = bz - az; const l = sqrt(tx * tx + ty * ty + tz * tz); tx /= l; ty /= l; tz /= l; for (let i = 0; i < 4; i++) { const s = i / 3, r = mix(r0, r1, s) * (1 + 0.25 * sin(s * PI)); ring(mix(ax, bx, s), mix(ay, by, s), mix(az, bz, s), tx, ty, tz, r, r, 6, k); } quads(f, 6, 4, true); }
 // the spine from the tail's tip to the top of the neck
 const SPN = 44, SZ0 = -1.34, SZ1 = 0.53, SPX = new Float32Array(SPN), SPY = new Float32Array(SPN), SPZ = new Float32Array(SPN);
-const BODY = [[-1.34, 0.004, 0], [-1.05, 0.013, 0], [-0.75, 0.024, 0.01], [-0.50, 0.038, 0.01], [-0.30, 0.056, 0], [-0.10, 0.074, 0], [0.08, 0.098, 0], [0.22, 0.100, 0], [0.30, 0.076, 0.025], [0.38, 0.058, 0.070], [0.46, 0.048, 0.115], [0.53, 0.044, 0.140]];
+const BODY = [[-1.34, 0.004, 0], [-1.05, 0.013, 0], [-0.75, 0.024, 0.01], [-0.50, 0.038, 0.01], [-0.30, 0.064, 0], [-0.19, 0.092, 0], [-0.06, 0.074, 0], [0.09, 0.104, 0], [0.21, 0.122, 0], [0.30, 0.078, 0.025], [0.38, 0.058, 0.070], [0.46, 0.048, 0.115], [0.53, 0.044, 0.140]];
 const bodyAt = (z, c) => { let i = 0; while (i < BODY.length - 2 && BODY[i + 1][0] < z) i++; const a = BODY[i], b = BODY[i + 1], k = clamp((z - a[0]) / (b[0] - a[0]), 0, 1); return mix(a[c], b[c], k * k * (3 - 2 * k) * 0.5 + k * 0.5); };
 // wings: joints laid flat (out from the body, forward), then bent as one sheet
 const WS = [0.07, 0.20], WE = [0.25, 0.09], WW = [0.47, 0.33], WF = [[1.02, 0.13], [0.95, -0.24], [0.71, -0.45], [0.45, -0.47]], WB = [-0.02, -0.30]; // shoulder, elbow, wrist, finger tips, where the skin meets the hip
@@ -63,12 +63,14 @@ function dragonPose(p, amp, t, look, open = 1, rear = 0) { // open: 0 wings furl
   const hipI = floor((-0.22 - SZ0) / (SZ1 - SZ0) * (SPN - 1)), armI = floor((0.20 - SZ0) / (SZ1 - SZ0) * (SPN - 1)), sw = 0.03 * amp * sin(p - 1.4);
   for (let m = -1; m < 2; m += 2) {
     const x = SPX[hipI], y = SPY[hipI], st = 0.5 + 0.5 * sin(p - 1.2 + m * 0.35) * amp, kx = x + m * 0.100, ky = y - 0.085 - 0.030 * st, kz = -0.285 - 0.030 * st, ax = x + m * 0.080, ay = y - 0.110 + 0.050 * (1 - st), az = -0.470 - 0.045 * st;
-    limb(x + m * 0.048, y - 0.018, -0.17, kx, ky, kz, 0.050, 0.027, 0); limb(kx, ky, kz, ax, ay, az, 0.026, 0.012, 0); for (let c = -1; c < 2; c++) horn(ax, ay, az, c * 0.28 + m * 0.1, -0.30, -0.90, 0, -0.35, 0.25, 0.080, 0.0095, 2);
+    limb(x + m * 0.048, y - 0.018, -0.17, kx, ky, kz, 0.066, 0.034, 0); limb(kx, ky, kz, ax, ay, az, 0.034, 0.016, 0); for (let c = -1; c < 2; c++) horn(ax, ay, az, c * 0.28 + m * 0.1, -0.30, -0.90, 0, -0.35, 0.25, 0.120, 0.0140, 2);
     const X = SPX[armI], Y = SPY[armI], ex = X + m * 0.108, ey = Y - 0.125 - 0.015 * st, ez = 0.115, wx = X + m * 0.088, wy = Y - 0.158 - 0.028 * st, wz = 0.030 + 0.045 * st;
-    limb(X + m * 0.060, Y - 0.050, 0.21, ex, ey, ez, 0.033, 0.019, 0); limb(ex, ey, ez, wx, wy, wz, 0.018, 0.010, 0); for (let c = -1; c < 2; c++) horn(wx, wy, wz, c * 0.35, -0.55, -0.60, 0, -0.1, 0.45, 0.062, 0.0075, 2);
+    limb(X + m * 0.060, Y - 0.050, 0.21, ex, ey, ez, 0.050, 0.026, 0); limb(ex, ey, ez, wx, wy, wz, 0.025, 0.013, 0); for (let c = -1; c < 2; c++) horn(wx, wy, wz, c * 0.35, -0.55, -0.60, 0, -0.1, 0.45, 0.095, 0.0110, 2);
   }
+  // all of this is body: it is small against its wings
+  for (let i = 0; i < dn; i++) { const o = i * 4; dragonV[o] *= BODY_K; dragonV[o + 1] *= BODY_K; dragonV[o + 2] = 0.20 + (dragonV[o + 2] - 0.20) * BODY_K; }
   // wings: the angle grows outwards and the tips follow late; on the way up the hand folds back
-  const fold = amp * 0.85 * max(0, cos(p - 0.35)) ** 1.5; wY = SPY[armI] + 0.040; wTw = 0.22 * amp * cos(p - 0.4) - 0.05; wBil = -0.050 * (0.35 + amp * max(0, -cos(p - 0.2))) + 0.045 * amp * max(0, cos(p)); BX[0] = 0; BY[0] = 0;
+  const fold = amp * 0.85 * max(0, cos(p - 0.35)) ** 1.5; wY = SPY[armI] * BODY_K + 0.034; wTw = 0.22 * amp * cos(p - 0.4) - 0.05; wBil = -0.050 * (0.35 + amp * max(0, -cos(p - 0.2))) + 0.045 * amp * max(0, cos(p)); BX[0] = 0; BY[0] = 0;
   for (let i = 0; i < BN; i++) { const u = (i + 0.5) / BN * 1.2, a = mix(1.30 - 0.15 * u, mix(0.20 - 0.38 * u, 0.28 + 0.86 * sin(p - 1.25 * u) * (0.72 + 0.45 * u) - 0.10 * u, amp), open); BX[i + 1] = BX[i] + cos(a) * 1.2 / BN; BY[i + 1] = BY[i] + sin(a) * 1.2 / BN; }
   for (let i = 0; i < 4; i++) { const a = fold * (0.78 - 0.17 * i) + (1 - open) * (1.65 - 0.42 * i), c = cos(a), s = sin(a), x = WF[i][0] - WW[0], z = WF[i][1] - WW[1]; FX[i] = WW[0] + x * c + z * s; FZ[i] = WW[1] + z * c - x * s; }
   for (wSide = -1; wSide < 2; wSide += 2) {
@@ -82,6 +84,7 @@ function dragonPose(p, amp, t, look, open = 1, rear = 0) { // open: 0 wings furl
   }
   dBuild = false; return dn;
 }
+const BODY_K = 0.72;
 const BLADE = [[-0.05, 0, 0], [0.030, 0.046, 0], [0.085, 0.020, 0], [0.175, 0, 0.006], [0.085, -0.020, 0], [0.030, -0.046, 0], [0.030, 0, 0.034], [0.030, 0, -0.026]];
 const dragonHead = [[-0.02, 0.036, 0.038, 0], [0.02, 0.050, 0.047, 0.004], [0.055, 0.051, 0.045, 0.006], [0.090, 0.038, 0.033, 0.004], [0.125, 0.027, 0.022, -0.002], [0.165, 0.023, 0.018, -0.004], [0.200, 0.017, 0.013, -0.008], [0.214, 0.004, 0.004, -0.012]];
 let hX = 0, hY = 0, hZ = 0, hCy = 1, hSy = 0, hCd = 1, hSd = 0; // where the head is and where it looks
