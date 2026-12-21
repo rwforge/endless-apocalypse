@@ -19,15 +19,15 @@ function horn(x, y, z, dx, dy, dz, bx, by, bz, len, r, k) {
 }
 function limb(ax, ay, az, bx, by, bz, r0, r1, k) { const f = dn; let tx = bx - ax, ty = by - ay, tz = bz - az; const l = sqrt(tx * tx + ty * ty + tz * tz); tx /= l; ty /= l; tz /= l; for (let i = 0; i < 4; i++) { const s = i / 3, r = mix(r0, r1, s) * (1 + 0.25 * sin(s * PI)); ring(mix(ax, bx, s), mix(ay, by, s), mix(az, bz, s), tx, ty, tz, r, r, 6, k); } quads(f, 6, 4, true); }
 // the spine from the tail's tip to the top of the neck
-const SPN = 44, SZ0 = -1.34, SZ1 = 0.60, SPX = new Float32Array(SPN), SPY = new Float32Array(SPN), SPZ = new Float32Array(SPN);
-const BODY = [[-1.34, 0.004, 0], [-1.05, 0.013, 0], [-0.75, 0.024, 0.01], [-0.50, 0.038, 0.01], [-0.30, 0.056, 0], [-0.10, 0.074, 0], [0.08, 0.098, 0], [0.22, 0.100, 0], [0.32, 0.070, 0.025], [0.42, 0.049, 0.070], [0.52, 0.041, 0.118], [0.60, 0.039, 0.150]];
+const SPN = 44, SZ0 = -1.34, SZ1 = 0.53, SPX = new Float32Array(SPN), SPY = new Float32Array(SPN), SPZ = new Float32Array(SPN);
+const BODY = [[-1.34, 0.004, 0], [-1.05, 0.013, 0], [-0.75, 0.024, 0.01], [-0.50, 0.038, 0.01], [-0.30, 0.056, 0], [-0.10, 0.074, 0], [0.08, 0.098, 0], [0.22, 0.100, 0], [0.30, 0.076, 0.025], [0.38, 0.058, 0.070], [0.46, 0.048, 0.115], [0.53, 0.044, 0.140]];
 const bodyAt = (z, c) => { let i = 0; while (i < BODY.length - 2 && BODY[i + 1][0] < z) i++; const a = BODY[i], b = BODY[i + 1], k = clamp((z - a[0]) / (b[0] - a[0]), 0, 1); return mix(a[c], b[c], k * k * (3 - 2 * k) * 0.5 + k * 0.5); };
 // wings: joints laid flat (out from the body, forward), then bent as one sheet
 const WS = [0.07, 0.20], WE = [0.25, 0.09], WW = [0.47, 0.33], WF = [[1.02, 0.13], [0.95, -0.24], [0.71, -0.45], [0.45, -0.47]], WB = [-0.02, -0.30]; // shoulder, elbow, wrist, finger tips, where the skin meets the hip
 const BN = 40, BX = new Float32Array(BN + 1), BY = new Float32Array(BN + 1), FX = new Float32Array(4), FZ = new Float32Array(4); let wSide = 1, wY = 0, wTw = 0, wBil = 0;
 function wv(u, c, lift, k) { // a place on the flat wing, lift above its skin, to where the bent wing has it
   const q = clamp(u, 0, 1.2) / 1.2 * BN, i = min(floor(q), BN - 1), f = q - i + min(u, 0) / 1.2 * BN, X = mix(BX[i], BX[i + 1], f), Y = mix(BY[i], BY[i + 1], f), nx = -(BY[i + 1] - BY[i]) * BN / 1.2, ny = (BX[i + 1] - BX[i]) * BN / 1.2;
-  return dv(wSide * (X + nx * lift), wY + Y + ny * lift + (c - 0.1) * wTw * u, c, k);
+  const id = dv(wSide * (X + nx * lift), wY + Y + ny * lift + (c - 0.1) * wTw * u, c, k); if (k === 1) { dragonN[id * 4] = u; dragonN[id * 4 + 1] = c; dragonN[id * 4 + 2] = 0; } return id;
 }
 function bone(n, r0, r1, fu, fc) { // a tube along a curve on the wing
   const f = dn; for (let i = 0; i < n; i++) { const s = i / (n - 1), u = fu(s), c = fc(s), r = mix(r0, r1, s) * (1 + 0.5 * Math.exp(-s * s * 90)), e = 0.02, du = fu(min(s + e, 1)) - fu(max(s - e, 0)), dc = fc(min(s + e, 1)) - fc(max(s - e, 0)), l = sqrt(du * du + dc * dc) || 1; for (let j = 0; j < 5; j++) { const a = j / 5 * TAU; wv(u + dc / l * cos(a) * r, c - du / l * cos(a) * r, sin(a) * r, 0); } }
@@ -42,10 +42,10 @@ function skin(i, na, nb) { // between two fingers: hollow at the edge, and torn
   quads(f, nb, na, false);
 }
 // p: phase of the beat, 0 wings level going up; amp: 0 gliding, 1 a full beat; t: seconds, for the slow curl of neck and tail
-function dragonPose(p, amp, t, look) {
+function dragonPose(p, amp, t, look, open = 1, rear = 0) { // open: 0 wings furled above it, 1 spread. rear: 1 upright, neck arched, looking down over its chest
   dn = 0; const heave = -0.045 * amp * sin(p - 0.5);
   // spine: the body answers the wings, the tail follows late
-  for (let i = 0; i < SPN; i++) { const z = mix(SZ0, SZ1, i / (SPN - 1)), back = max(-0.15 - z, 0), fore = max(z - 0.28, 0); SPZ[i] = z; SPX[i] = back * 0.24 * sin(t * 0.62 + z * 2.9) + fore * 0.30 * look; SPY[i] = bodyAt(z, 2) + heave * (1 - 1.1 * fore) + back * (0.10 * amp * sin(p - 0.9 + z * 1.9) - 0.05 + 0.10 * sin(t * 0.5 + z * 2.6)) - 0.05 * back * back + 0.25 * fore * amp * 0.12 * sin(p + 0.6); }
+  for (let i = 0; i < SPN; i++) { const z = mix(SZ0, SZ1, i / (SPN - 1)), back = max(-0.15 - z, 0), fore = max(z - 0.28, 0); SPZ[i] = z - fore * (0.10 + 1.5 * fore) * rear; SPX[i] = back * 0.24 * sin(t * 0.62 + z * 2.9) + fore * 0.30 * look; SPY[i] = bodyAt(z, 2) + heave * (1 - 1.1 * fore) + back * (0.10 * amp * sin(p - 0.9 + z * 1.9) - 0.05 + 0.10 * sin(t * 0.5 + z * 2.6)) - 0.05 * back * back + 0.25 * fore * amp * 0.12 * sin(p + 0.6) + rear * fore * (0.95 - 3.4 * fore); }
   let f = dn; for (let i = 0; i < SPN; i++) { const a = max(i - 1, 0), b = min(i + 1, SPN - 1); let tx = SPX[b] - SPX[a], ty = SPY[b] - SPY[a], tz = SPZ[b] - SPZ[a]; const l = sqrt(tx * tx + ty * ty + tz * tz), r = bodyAt(SPZ[i], 1); ring(SPX[i], SPY[i], SPZ[i], tx / l, ty / l, tz / l, r * 0.92, r * 1.08, 9, 0); } quads(f, 9, SPN, true);
   // spines along the back
   for (let i = 1; i < SPN - 1; i += 1) { const r = bodyAt(SPZ[i], 1), z = SPZ[i], h = (0.026 + 0.030 * smooth(-0.9, 0.2, z) + 0.012 * smooth(0.25, 0.5, z)) * (i % 2 ? 1 : 0.72), y = SPY[i] + r * 0.95; const a = dv(SPX[i], y - 0.01, z + 0.019, 2); dv(SPX[i], y - 0.01, z - 0.019, 2); dv(SPX[i], y + h, z - 0.034, 2); if (dBuild) dragonI.push(a, a + 1, a + 2); }
@@ -54,7 +54,7 @@ function dragonPose(p, amp, t, look) {
     const a = dn; for (let i = 0; i < 8; i++) { const b = BLADE[i]; dv(x + tx * b[0] + sx * b[1], y + ty * b[0] + b[2], SZ0 + tz * b[0] + sz * b[1], 2); }
     if (dBuild) dragonI.push(a, a + 1, a + 2, a, a + 2, a + 3, a, a + 3, a + 4, a, a + 4, a + 5, a, a + 6, a + 3, a, a + 3, a + 7); }
   // head: skull, open jaw, a crown of horns swept back
-  hX = SPX[SPN - 1]; hY = SPY[SPN - 1]; hCy = cos(look * 0.45); hSy = sin(look * 0.45); hCd = cos(-0.20 + 0.05 * sin(t * 0.4)); hSd = sin(-0.20 + 0.05 * sin(t * 0.4));
+  hX = SPX[SPN - 1]; hY = SPY[SPN - 1]; hCy = cos(look * 0.45); hSy = sin(look * 0.45); const dip = mix(-0.20, -1.35, rear) + 0.05 * sin(t * 0.4); hCd = cos(dip); hSd = sin(dip); hZ = SPZ[SPN - 1];
   const HEAD = dragonHead; f = dn; for (let i = 0; i < HEAD.length; i++) { const h = HEAD[i]; for (let j = 0; j < 8; j++) { const a = j / 8 * TAU; hpn(cos(a) * h[1], h[3] + sin(a) * h[2], h[0], 0, cos(a), sin(a)); } } quads(f, 8, HEAD.length, true);
   const gape = 0.10 + 0.34 * smooth(-0.2, 0.9, sin(t * 0.45 + 1)); f = dn; for (let i = 0; i < 7; i++) { const s = i / 6, z = 0.030 + 0.158 * s * cos(gape), r = 0.034 * (1 - s) + 0.011 * s * (1.4 - s); for (let j = 0; j < 6; j++) { const a = j / 6 * TAU; hpn(cos(a) * r, -0.024 - 0.158 * s * sin(gape) - 0.010 * sin(s * PI) + sin(a) * r * 0.62, z, 0, cos(a), sin(a)); } } quads(f, 6, 7, true);
   for (let m = -1; m < 2; m += 2) { hornAt(m * 0.030, 0.036, 0.028, m * 0.22, 0.42, -0.95, 0, 0.18, 0.05, 0.235, 0.0150); hornAt(m * 0.043, 0.012, 0.018, m * 0.42, 0.12, -0.90, 0, 0.14, 0, 0.145, 0.0110); hornAt(m * 0.040, -0.016, 0.030, m * 0.50, -0.22, -0.80, 0, 0.06, 0, 0.090, 0.0085); hornAt(m * 0.022, 0.028, 0.080, m * 0.18, 0.70, -0.55, 0, 0, 0, 0.055, 0.0070); }
@@ -69,8 +69,8 @@ function dragonPose(p, amp, t, look) {
   }
   // wings: the angle grows outwards and the tips follow late; on the way up the hand folds back
   const fold = amp * 0.85 * max(0, cos(p - 0.35)) ** 1.5; wY = SPY[armI] + 0.040; wTw = 0.22 * amp * cos(p - 0.4) - 0.05; wBil = -0.050 * (0.35 + amp * max(0, -cos(p - 0.2))) + 0.045 * amp * max(0, cos(p)); BX[0] = 0; BY[0] = 0;
-  for (let i = 0; i < BN; i++) { const u = (i + 0.5) / BN * 1.2, a = mix(0.20 - 0.38 * u, 0.28 + 0.86 * sin(p - 1.25 * u) * (0.72 + 0.45 * u) - 0.10 * u, amp); BX[i + 1] = BX[i] + cos(a) * 1.2 / BN; BY[i + 1] = BY[i] + sin(a) * 1.2 / BN; }
-  for (let i = 0; i < 4; i++) { const a = fold * (0.78 - 0.17 * i), c = cos(a), s = sin(a), x = WF[i][0] - WW[0], z = WF[i][1] - WW[1]; FX[i] = WW[0] + x * c + z * s; FZ[i] = WW[1] + z * c - x * s; }
+  for (let i = 0; i < BN; i++) { const u = (i + 0.5) / BN * 1.2, a = mix(1.30 - 0.15 * u, mix(0.20 - 0.38 * u, 0.28 + 0.86 * sin(p - 1.25 * u) * (0.72 + 0.45 * u) - 0.10 * u, amp), open); BX[i + 1] = BX[i] + cos(a) * 1.2 / BN; BY[i + 1] = BY[i] + sin(a) * 1.2 / BN; }
+  for (let i = 0; i < 4; i++) { const a = fold * (0.78 - 0.17 * i) + (1 - open) * (1.65 - 0.42 * i), c = cos(a), s = sin(a), x = WF[i][0] - WW[0], z = WF[i][1] - WW[1]; FX[i] = WW[0] + x * c + z * s; FZ[i] = WW[1] + z * c - x * s; }
   for (wSide = -1; wSide < 2; wSide += 2) {
     bone(6, 0.030, 0.022, armU, armC); bone(8, 0.022, 0.017, foreU, foreC); for (let i = 0; i < 4; i++) { bi = i; bone(12, 0.0125, 0.0022, fingU, fingC); }
     for (let i = 0; i < 3; i++) skin(i, 17, 12);
@@ -84,7 +84,7 @@ function dragonPose(p, amp, t, look) {
 }
 const BLADE = [[-0.05, 0, 0], [0.030, 0.046, 0], [0.085, 0.020, 0], [0.175, 0, 0.006], [0.085, -0.020, 0], [0.030, -0.046, 0], [0.030, 0, 0.034], [0.030, 0, -0.026]];
 const dragonHead = [[-0.02, 0.036, 0.038, 0], [0.02, 0.050, 0.047, 0.004], [0.055, 0.051, 0.045, 0.006], [0.090, 0.038, 0.033, 0.004], [0.125, 0.027, 0.022, -0.002], [0.165, 0.023, 0.018, -0.004], [0.200, 0.017, 0.013, -0.008], [0.214, 0.004, 0.004, -0.012]];
-let hX = 0, hY = 0, hCy = 1, hSy = 0, hCd = 1, hSd = 0; // where the head is and where it looks
-function hp(sx, up, fw, k) { const a = up * hCd + fw * hSd, b = fw * hCd - up * hSd; return dv(hX + sx * hCy + b * hSy, hY + a, SZ1 + b * hCy - sx * hSy, k); }
-function hpn(sx, up, fw, k, nx, ny) { const i = hp(sx, up, fw, k), o = i * 4; dragonN[o] = nx * hCy; dragonN[o + 1] = ny; dragonN[o + 2] = -nx * hSy; return i; }
+let hX = 0, hY = 0, hZ = 0, hCy = 1, hSy = 0, hCd = 1, hSd = 0; // where the head is and where it looks
+function hp(sx, up, fw, k) { const a = up * hCd + fw * hSd, b = fw * hCd - up * hSd; return dv(hX + sx * hCy + b * hSy, hY + a, hZ + b * hCy - sx * hSy, k); }
+function hpn(sx, up, fw, k, nx, ny) { const i = hp(sx, up, fw, k), o = i * 4; const b = -ny * hSd; dragonN[o] = nx * hCy + b * hSy; dragonN[o + 1] = ny * hCd; dragonN[o + 2] = b * hCy - nx * hSy; return i; }
 function hornAt(x, y, z, dx, dy, dz, bx, by, bz, len, r) { const f = dn; for (let i = 0; i < 6; i++) { const s = i / 5, q = s * s, w = r * (1 - s) + 0.0008; for (let j = 0; j < 5; j++) { const a = j / 5 * TAU; hp(x + (dx * s + bx * q) * len + cos(a) * w, y + (dy * s + by * q) * len + sin(a) * w, z + (dz * s + bz * q) * len, 2); } } quads(f, 5, 6, true); }

@@ -24,29 +24,29 @@ fn moonDisc(rd: vec3f) -> vec4f { // rgb, coverage
   let em = textureSampleLevel(tNoise, sRep, s * 14.0 + d.zwz * 0.12, 0.0); let ember = pow(sat(1.0 - abs(em.z - 0.5) * 11.0), 3.0) * smoothstep(0.46, 0.66, d.w) * smoothstep(0.40, 0.65, a.z) * pulse;
   // the shell breaks into plates that shrink over the fire inside; where it is weakest they are gone first
   let w1 = vor(n * 3.4 + (b.xyz - 0.5) * 0.55 + (d.xyz - 0.5) * 0.22); let w2 = vor(n * 9.0 + 5.0 + (d.xyz - 0.5) * 0.6);
-  let weak = sat(crack * 1.55 - 0.55 * w1.y); let wide = weak * (0.05 + 0.25 * weak * smoothstep(0.32, 0.72, a.w));
+  let weak = sat(crack * 1.55 - 0.55 * w1.y); let burst = u.flareB.z; let wide = weak * (0.05 + 0.25 * weak * smoothstep(0.32, 0.72, a.w) + burst * (0.10 + 0.40 * smoothstep(0.30, 0.62, a.w + 0.25 * n.y)));
   let edge = w1.x + (d.x - 0.5) * 0.10; let gap = smoothstep(wide, wide * 0.6 - 0.004, edge) * step(0.01, weak); let chip = smoothstep(0.05 * weak, 0.0, w2.x) * smoothstep(0.35, 0.9, weak);
   let fire = max(gap, chip * 0.6); let tone = 0.45 + 0.8 * w1.y; let warm_ = smoothstep(wide + 0.16, wide, edge) * weak;
   let limb = pow(1.0 - z, 6.0) * (0.55 + 0.9 * sat(dot(k / max(m, 1e-3), normalize(vec2f(0.55, -0.80))) * 0.8 + 0.35));
   let seethe = 0.16 + 1.25 * d.x * d.x * (0.3 + b.x); // the fire inside is not even
   var o = vec3f(0.70, 0.130, 0.060) * rock * mix(1.0, 1.7 * tone, crack) + vec3f(1.0, 0.30, 0.08) * (vein * 1.9 * (1.0 - 0.7 * crack) + ember * mix(1.3, 0.4, crack) + limb * mix(9.0, 5.0, crack)) + vec3f(1.0, 0.16, 0.03) * warm_ * 0.9;
-  o = mix(o, vec3f(1.0, 0.27 + 0.13 * d.x, 0.045 + 0.05 * d.x) * (3.0 + 3.6 * crack) * seethe, fire);
+  o = mix(o, vec3f(1.0, 0.27 + 0.13 * d.x - 0.07 * u.flareB.z, 0.045 + 0.05 * d.x - 0.03 * u.flareB.z) * (3.0 + 3.6 * crack) * (1.0 - 0.45 * u.flareB.z) * seethe, fire);
   return vec4f(o * u.moonC.w, cov);
 }
 fn sky(rd: vec3f) -> vec3f {
   let el = rd.y; var c = u.skyC.rgb * (0.40 + 0.60 * smoothstep(-0.12, 0.35, el));
   let hc = textureSampleLevel(tNoise, sRep, vec3f(rd.x * 1.3, rd.y * 5.0, u.n2.y + 0.3) + 0.1, 0.0); c *= 0.35 + 1.3 * smoothstep(0.30, 0.75, hc.z * 0.6 + hc.w * 0.4); // high thin cloud
-  let m = moonDisc(rd); c = mix(c, m.rgb, m.a);
+  let m = moonDisc(rd); let mo = m; c = mix(c, m.rgb, m.a);
   // pieces of the shell: dark ones drifting off all round, burning ones falling below it, each under its own trail
   if (u.mstat.x > 0.2) {
-    let e1 = normalize(cross(vec3f(0.0, 1.0, 0.0), u.moon.xyz)); let e2 = cross(u.moon.xyz, e1); let k = vec2f(dot(rd, e1), dot(rd, e2)) / sin(u.moon.w); let kl = length(k); let go = (u.mstat.x - 0.2) / 0.72;
+    let e1 = normalize(cross(vec3f(0.0, 1.0, 0.0), u.moon.xyz)); let e2 = cross(u.moon.xyz, e1); let k = vec2f(dot(rd, e1), dot(rd, e2)) / sin(u.moon.w); let kl = length(k); let go = (u.mstat.x - 0.2) / 0.72 * (1.0 + 0.9 * u.flareB.z);
     if (kl < 3.4 && dot(rd, u.moon.xyz) > 0.0) {
       let nz = textureSampleLevel(tNoise, sRep, vec3f(k * 1.1, 0.7), 0.0);
       if (kl < 2.0) {
         let q = k / (1.0 + 0.45 * go) + vec2f(0.0, 0.08 * go * go) + (nz.zw - 0.5) * 0.10; let v1 = vor(vec3f(q * 6.0, 1.5)); let v2 = vor(vec3f(q * 12.0, 4.5)); let ql = length(q);
         let far = smoothstep(0.80, 1.0, ql) * smoothstep(1.55, 1.0, ql) * go; let s1 = 0.42 * fract(v1.y * 7.0) * far; let s2 = 0.40 * fract(v2.y * 9.0) * far;
         let m1 = smoothstep(s1, s1 - 0.05, v1.z) * step(0.45, v1.y); let m2 = smoothstep(s2, s2 - 0.07, v2.z) * step(0.45, v2.y);
-        c = mix(c, vec3f(0.050, 0.010, 0.008) + vec3f(1.0, 0.20, 0.04) * smoothstep(s1 - 0.12, s1, v1.z) * 0.9, max(m1, m2 * 0.9));
+        c = mix(c, vec3f(1.0, 0.20, 0.035) * (0.35 + 1.3 * fract(v1.y * 13.0)) * (0.5 + 0.8 * u.flareB.z), max(m1, m2 * 0.9) * smoothstep(0.35, 0.75, nz.x + 0.25 * fract(v2.y * 5.0)));
       }
       let tick = u.tim.w * 0.055;
       for (var i = -1.0; i <= 1.0; i += 1.0) { for (var j = 0.0; j < 2.0; j += 1.0) {
@@ -60,12 +60,18 @@ fn sky(rd: vec3f) -> vec3f {
     }
   }
   let g = acos(clamp(dot(rd, u.moon.xyz), -1.0, 1.0)) - u.moon.w;
-  c += u.moonC.rgb * (0.22 * exp(-max(g, 0.0) * 26.0) + 0.05 * exp(-max(g, 0.0) * 5.0) + u.mstat.x * (1.1 * exp(-max(g, 0.0) * 40.0) + 0.26 * exp(-max(g, 0.0) * 9.0))) * (1.0 - m.a);
+  c += u.moonC.rgb * (0.22 * exp(-max(g, 0.0) * 26.0) + 0.05 * exp(-max(g, 0.0) * 5.0) + u.mstat.x * (1.1 * exp(-max(g, 0.0) * 40.0) + 0.26 * exp(-max(g, 0.0) * 9.0)) + u.flareB.z * 0.55 * exp(-max(g, 0.0) * 7.0)) * (1.0 - m.a);
   for (var i = 0; i < 3; i++) { // where a volley is coming through, the air above the overcast burns
     let q = u.tear[i]; if (q.w <= 0.0) { continue; }
     let to = normalize(vec3f(q.x, 27.0 - dot(q.xy, q.xy) / 3000.0, q.y) - camPos()); let a = acos(clamp(dot(rd, to), -1.0, 1.0));
     let n = textureSampleLevel(tNoise, sRep, vec3f(rd.x * 1.6 + rd.y * 0.45, rd.y * 1.3 + u.tim.w * 0.008, q.z), 0.0); let fl = 0.12 + 1.6 * pow(smoothstep(0.35, 0.80, n.x * 0.6 + n.w * 0.4), 2.0);
     c += vec3f(1.0, 0.15, 0.022) * q.w * fl * (0.55 * exp(-a * a * 110.0) + 0.16 * exp(-a * a * 26.0));
+  }
+  if (u.flare.w > 0.002) { // the flare-out: a burning heart, rays, and a front that runs outwards
+    let f = u.flare; let a = acos(clamp(dot(rd, f.xyz), -1.0, 1.0)); let e1 = normalize(cross(vec3f(0.0, 1.0, 0.0), f.xyz)); let e2 = cross(f.xyz, e1); let d = normalize(vec2f(dot(rd, e1), dot(rd, e2)) + 1e-5);
+    let n = textureSampleLevel(tNoise, sRep, vec3f(d * 0.62, u.flareB.w + a * 0.30 - u.flareB.x * 0.05), 0.0); let m = textureSampleLevel(tNoise, sRep, vec3f(d * 1.9, u.flareB.w + 0.4 + a * 0.55 - u.flareB.x * 0.11), 0.0); let ray = pow(smoothstep(0.38, 0.78, n.x * 0.6 + m.z * 0.4), 2.0);
+    let front = (a - 0.05 - 0.085 * u.flareB.x) / (0.022 + 0.008 * u.flareB.x);
+    c += vec3f(1.0, 0.20, 0.034) * f.w * (1.5 * exp(-a * a * 75.0) + 2.6 * ray * exp(-a * 5.0) + 0.75 * exp(-front * front) * (0.25 + 1.5 * m.x)) * (1.0 - 0.6 * mo.a);
   }
   return c;
 }

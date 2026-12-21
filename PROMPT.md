@@ -60,9 +60,9 @@ after it passes the glow fades with distance into dark land by itself.
 
 | Time | Phase | What we see | Belt centre |
 |---|---|---|---|
-| 0 to 80 s | **Dark land** | Blue and quiet, ridges and old craters below. Distant barrages light up behind the ridges along the curved horizon and glow on the underside of the clouds (09, strip H). A single near meteor now and then. The dragon is a speck in front of one of the glows | 230 to 110 km ahead |
-| 80 to 130 s | **Approach** | The barrages come nearer and closer together. The camera tilts up. The red moon burns through the overcast. The overcast burns open one place after another, and volleys fall through. The dragon crosses the moon | 110 to 35 km ahead |
-| 130 to 180 s | **Under the rain** | The moon cracks open and the dragon's wings unfold over it (18, 19). Wing beats throw fans of fireballs. Fire columns on both sides, clouds torn open, light close to frame 13. At its height one piece of the moon the size of a mountain falls behind the horizon, slowly | 35 km ahead to 40 km behind |
+| 0 to 80 s | **Dark land** | Blue and quiet, ridges and old craters below. Distant barrages light up behind the ridges along the curved horizon and glow on the underside of the clouds (09, strip H). A single near meteor now and then. No dragon yet | 230 to 110 km ahead |
+| 80 to 130 s | **Approach** | The barrages come nearer and closer together. The camera tilts up. The red moon burns through the overcast. The overcast burns open one place after another, and volleys fall through. The moon's shell begins to crack | 110 to 35 km ahead |
+| 130 to 180 s | **Under the rain** | A dark shape stirs in the burning moon, the shell bursts, and the dragon unfolds over it (18, 19). Three slow beats, each a flare-out that throws a fan of massive strikes. Fire columns on both sides, clouds torn open, light close to frame 13. The second flare throws the largest of them, the size of a mountain | 35 km ahead to 40 km behind |
 | 180 to 240 s | **Burnt land** | The camera tilts back down. The horizon takes the moon, still burning, beside the fire of the great strike. Smoke, ember rivers and fresh craters glow below and die out toward the horizon, until the next belt flickers there | 40 to 130 km behind |
 
 The phases blend into each other; the times say where one gives way to the next. Dark land and burnt land are on screen more than half
@@ -91,10 +91,10 @@ Three sources, so that the scene never depends on one spot in the sky:
 - **Tears** are the set pieces, four in a cycle and at most two at once. The overcast glows red from above for 4 to 6 s, burns open, and a volley of a
   dozen meteors falls through in 15 to 20 s among many small ones; then it closes. They replace the violet rings of the film, which read as
   arbitrary.
-- **The great strike**, once a cycle at about 170 s: a piece of the moon with a burning head of about 2.5 km, 150 km away, that takes 20 s to come down under the
-  overcast. Its fire stands behind the horizon for half a minute, its dust for a minute and a half, both far slower than any other strike's.
-- **Wing beats** are the dragon's signature, only while it is in view. Each beat sheds sparks from the wings and throws 30 to 60 fireballs in
-  a fan; their thin bright trails curve outward, then down, and strike the ground (20, 21, strip F).
+- **The dragon's flare-outs**, three in a cycle at about 150, 163 and 176 s. Each beat of its wings lights the sky with rays and a front that runs
+  outwards, pushes a wave through the overcast, and throws five or six massive strikes from along the wings. They take about 10 s to come down 100 to
+  150 km away, at some 60% of the size of the largest one, which the second flare throws. Their fire stands on the horizon for a quarter to half a
+  minute and their dust for over a minute, both slower than any other strike's.
 
 ### Meteors and impacts
 - **Meteors, in three sizes.** Dozens of tiny embers far away near the horizon (01). Medium ones crossing slowly, with head, breaking
@@ -109,13 +109,16 @@ Three sources, so that the scene never depends on one spot in the sky:
   that climbs through the hole and drifts (10). Seen from this altitude it all runs several times slower than in the close-up strips.
 
 ### The dragon
-- **Size.** A wingspan of 10 km: a dragon the size of a mountain range. 5% of the frame width at 120 km, 11% when it crosses the moon at
-  60 km, and at most 22%, at 30 km, under the rain (16 is about that size).
-- **Motion.** One wing beat in about 6 s, long glides between, and a body that follows the beat. It crosses the moon in about 8 s.
-- **Look.** Always against light: a dark shape with a thin burning outline, wing membranes that let some light through, often half hidden by
-  cloud (15, 16). Its form comes from the silhouette: long neck and tail, horned head, wings with visible finger bones and torn edges.
-- **Without it.** It can be switched off, and moon, tears and rain still carry the scene. That is also the fallback if it stays crude: a bad
-  dragon costs more than none.
+- **Its story.** It is sealed inside the moon. The shell cracks because of it, and the great strikes are its outbursts as it breaks free. So it is
+  not seen before the shell bursts, except as a dark shape in the fire.
+- **Size.** Far larger than anything else and far away: a wingspan of about 64 km at 150 km, wider than the moon.
+- **Motion.** It rises out of the shell reared up with furled wings, unfolds them over 8 s, and flares out. One beat in 13 s. Because of its size it is
+  very fast, about 5 km/s, and crosses the whole sky in two beats, which on screen is steady and heavy. The overcast opens before it and closes behind it.
+  Then it leaves over the horizon and the land goes quiet.
+- **Look.** Always against light: a charred, dark shape with a thin burning outline and the fire it was sealed in still showing in the cracks of its
+  hide, wing membranes that let some light through, often half hidden by cloud (15, 16). Its form comes from the silhouette: horned head, long neck and
+  tail, wings with visible finger bones and torn edges.
+- **Without it.** It can be switched off, and moon, tears and flare-outs still carry the scene.
 
 ## Numbers
 Luma is linear-light luma of the final image, as defined in `reference/README.md`. Values marked *ours* are choices, not measurements.
@@ -216,8 +219,8 @@ pause or restart them.
 4. **Moon, tears and cycle.** All four phases, without the dragon. **Stop: show me the capture set, a recording of the cycle at half
    size and double speed, and 10 s under the rain at real speed and 24 fps.**
 5. **Dragon.** First the silhouette alone: eight poses through one wing beat, black on white, at 190 and 750 pixels wide. Improve it until
-   the critic, not told what it is, names it a dragon at both sizes. Then its flight and fireballs in the scene. **Stop: show me the
-   crossing of the moon and one wing beat under the rain.**
+   the critic, not told what it is, names it a dragon at both sizes. Then its flight and fireballs in the scene. **Stop: show me how
+   it breaks out of the moon and one wing beat after it.**
 6. **Finish.** Grading, tiers, Wallpaper Engine properties. Then ask me to close Unity for the final benchmark, and I run it on my desktop.
 
 Afterwards, only on my separate go: render one `?loop=1` cycle offline, above Ultra quality, into a video wallpaper. That is the lightest
