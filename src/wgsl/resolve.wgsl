@@ -44,7 +44,9 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
       let sd = sqrt(max(m2 - m1 * m1, vec4f(0.0))) * 1.25 + 0.0015;
       let dv = hs - m1; let r = max(max(abs(dv.x) / sd.x, abs(dv.y) / sd.y), max(abs(dv.z) / sd.z, abs(dv.w) / sd.w));
       let hc = m1 + dv / max(r, 1.0);
-      outc = mix(hc, cur, mix(0.08, 0.28, sat(near * 1.3)));
+      // on an edge each frame's sample falls on one side or the other: there the average of many frames is the right answer
+      let edge = smoothstep(0.06, 0.30, sqrt(max(m2.w - m1.w * m1.w, 0.0)));
+      outc = mix(hc, cur, mix(0.08, 0.28, sat(near * 1.3)) * mix(1.0, 0.28, edge));
     }
   }
   textureStore(oHist, id.xy, unsquash(outc));

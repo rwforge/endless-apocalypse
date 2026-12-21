@@ -1,7 +1,7 @@
 # Endless flight through a storm of falling stars: a WebGPU wallpaper
 
 Build a real-time wallpaper for Wallpaper Engine: a slow, endless flight at high altitude over a planet that is being destroyed. A belt of
-meteor rain circles it like a weather front, with a broken red moon above it and a colossal dragon at its head. Once per cycle the belt
+meteor rain circles it like a weather front, with a broken red moon sinking behind it and a colossal dragon at its head. Once per cycle the belt
 sweeps over us: we see it coming, fly under it, and come out over burning land. The light and mood come from the Final Fantasy XIV
 cinematic "End of an Era". The scene is our own: no people, buildings, text or logos.
 
@@ -45,8 +45,9 @@ Most of the picture is lit cloud, so cloud and light transport decide whether th
 4. **Depth is stacked.** Several separate layers of cloud, ridge and haze between the camera and the horizon (01, 13).
 5. **Detail at every scale.** Dust and near clouds keep cauliflower lobes down to a few pixels (10), and go soft only where thin.
 6. **Slowness shows size.** Large things move slowly and steadily.
-7. **One cold accent.** Violet-blue, only in the moon's discharges and the rings (05, 06, 17).
-8. **Film motion.** At 24 fps a near meteor jumps about 40 pixels per frame, a medium one 15, a close cloud tower or a wing tip about 8.
+7. **One cold thing: the night itself.** The blue land and cloud that the fire has not reached yet. No blue lights, sparks or symbols in the sky.
+   Everything on screen can be read as cause and effect: something falls, the cloud gives way, the ground answers.
+8. **Film motion.** At 24 fps a near meteor jumps about 40 pixels per frame, a medium one 15, a wing tip about 8.
    Without motion blur that strobes. Blur them along their real path for half the frame interval, so a higher FPS setting shortens it.
 
 ## The scene
@@ -60,21 +61,21 @@ after it passes the glow fades with distance into dark land by itself.
 | Time | Phase | What we see | Belt centre |
 |---|---|---|---|
 | 0 to 80 s | **Dark land** | Blue and quiet, ridges and old craters below. Distant barrages light up behind the ridges along the curved horizon and glow on the underside of the clouds (09, strip H). A single near meteor now and then. The dragon is a speck in front of one of the glows | 230 to 110 km ahead |
-| 80 to 130 s | **Approach** | The barrages come nearer and closer together. The camera tilts up. The red moon burns through the overcast. Rings ignite one after another along the belt. The dragon crosses the moon | 110 to 35 km ahead |
-| 130 to 180 s | **Under the rain** | The moon cracks open and the dragon's wings unfold over it (18, 19). Wing beats throw fans of fireballs. Fire columns on both sides, clouds torn open, light close to frame 13 | 35 km ahead to 40 km behind |
-| 180 to 240 s | **Burnt land** | The camera tilts back down. Smoke, ember rivers and fresh craters glow below and die out toward the horizon, until the next belt flickers there | 40 to 130 km behind |
+| 80 to 130 s | **Approach** | The barrages come nearer and closer together. The camera tilts up. The red moon burns through the overcast. The overcast burns open one place after another, and volleys fall through. The dragon crosses the moon | 110 to 35 km ahead |
+| 130 to 180 s | **Under the rain** | The moon cracks open and the dragon's wings unfold over it (18, 19). Wing beats throw fans of fireballs. Fire columns on both sides, clouds torn open, light close to frame 13. At its height one piece of the moon the size of a mountain falls behind the horizon, slowly | 35 km ahead to 40 km behind |
+| 180 to 240 s | **Burnt land** | The camera tilts back down. The horizon takes the moon, still burning, beside the fire of the great strike. Smoke, ember rivers and fresh craters glow below and die out toward the horizon, until the next belt flickers there | 40 to 130 km behind |
 
 The phases blend into each other; the times say where one gives way to the next. Dark land and burnt land are on screen more than half
 of the time and have to be beautiful by themselves. The flight covers 96 km per cycle, so with `?loop=1` the ground repeats every 96 km;
 the live scene keeps changing.
 
 ### Camera, clouds and ground
-- **Camera.** About 12 km up, between a broken lower cloud deck and an upper overcast, over a planet of about 1500 km radius, so the
+- **Camera.** About 12 km up, under a torn overcast, over a planet of about 1500 km radius, so the
   horizon is 190 km away and visibly curved. Horizontal field of view 75 degrees at 21:9. Forward flight at about 0.4 km/s with a slow
-  drift and at most 3 degrees of roll, no cuts: ground in mid-distance then passes at about 0.5 degrees per second, and a cloud tower
-  5 km away at about 5. Over dark and burnt land the horizon sits 30% below the top of the frame (01), which leaves 10 degrees of sky.
-  For the approach and the rain it sinks slowly to about 60%, which leaves 21, since the moon, rings and dragon do not fit otherwise.
-- **Clouds.** Two decks and separate towers, truly volumetric, with holes that show the ground.
+  drift and at most 3 degrees of roll, no cuts: ground in mid-distance then passes at about 0.5 degrees per second. Over dark and burnt land the horizon sits 30% below the top of the frame (01), which leaves 10 degrees of sky.
+  For the approach and the rain it sinks slowly to about 60%, which leaves 21, since the moon and the dragon do not fit otherwise.
+- **Clouds.** One thick overcast above us, truly volumetric, already open in places. No deck below and no towers. It answers what comes through it:
+  meteors light the walls of its wells, tear cloud out and drag it down behind them, and near strikes send a pressure wave through it.
 - **Ground.** Layered ridges and plains, scarred by craters of different ages, with ember rivers and scattered fires where the belt has
   passed. New craters have a raised rim, an ejecta blanket, rays and a glowing floor. Craters, fires and ember rivers cool over
   roughly 90 s. Small craters are bowls; large ones have terraces and a central peak. The film never shows a crater from above, so first download up to five public-domain NASA or USGS images
@@ -84,12 +85,14 @@ the live scene keeps changing.
 Three sources, so that the scene never depends on one spot in the sky:
 - **The moon** gives the steady rain. Burning pieces of its shell trail fire as they fall into the belt (19, strip G). It is about
   15 degrees wide, 41% of the frame height, and is the main light of the approach. First only its lower edge shows through the cloud (05),
-  then all of it (06), then its shell cracks into glowing plates. It opens by cracking, never by a white-out, and leaves the frame upward or
-  behind cloud while still burning. It is crusted over again when it next rises.
-- **Rings** are the set pieces. The dragon leaves them in the sky where it passes: broken, concentric, lightning-like rings (17), about
-  30 km wide and 35 km up, which is 650 x 190 pixels at 100 km. Each charges for 4 to 6 s, lighting the overcast below it from behind,
-  burns a hole through it, pours meteors for 15 to 20 s and gutters out. At most three at once. They are light in cloud and air, partly
-  hidden and never perfectly drawn: no letters, no symbols, nothing that looks like a game interface.
+  then all of it (06), then its shell cracks into glowing plates. It opens by cracking, never by a white-out. From its first moment it sinks,
+  0.05 degrees a second at first and 0.24 at the end, never stopping and never hurrying, until the horizon takes it while still burning. It is
+  solid, dark rock before it opens, and crusted over again when it next rises.
+- **Tears** are the set pieces, four in a cycle and at most two at once. The overcast glows red from above for 4 to 6 s, burns open, and a volley of a
+  dozen meteors falls through in 15 to 20 s among many small ones; then it closes. They replace the violet rings of the film, which read as
+  arbitrary.
+- **The great strike**, once a cycle at about 170 s: a piece of the moon with a burning head of about 2.5 km, 150 km away, that takes 20 s to come down under the
+  overcast. Its fire stands behind the horizon for half a minute, its dust for a minute and a half, both far slower than any other strike's.
 - **Wing beats** are the dragon's signature, only while it is in view. Each beat sheds sparks from the wings and throws 30 to 60 fireballs in
   a fan; their thin bright trails curve outward, then down, and strike the ground (20, 21, strip F).
 
@@ -101,8 +104,8 @@ Three sources, so that the scene never depends on one spot in the sky:
 - **Distant barrages.** The main event over dark land, 100 km away and more, with the strike itself hidden behind a ridge or the horizon. Three
   to six strikes along one stretch of it, 2 to 6 s apart, then 10 to 20 s of darkness. Each glow builds over about 3 s, outlines the ridges
   in front, colours the clouds above and dies down over 10 s or more. Tiny meteors keep falling into it.
-- **Nearer impacts.** Under the rain most fall 40 to 120 km away. A flash under the deck that spreads through the clouds (09), a pressure ring that pushes the
-  deck outward, ember arcs (14), a fire column up to 20 km tall, about a third of the frame height at 100 km (11, 12), then a dust column
+- **Nearer impacts.** Under the rain most fall 40 to 120 km away. A flash that spreads through the clouds (09), a pressure ring that pushes the
+  overcast outward, ember arcs (14), a fire column up to 20 km tall, about a third of the frame height at 100 km (11, 12), then a dust column
   that climbs through the hole and drifts (10). Seen from this altitude it all runs several times slower than in the close-up strips.
 
 ### The dragon
@@ -111,7 +114,7 @@ Three sources, so that the scene never depends on one spot in the sky:
 - **Motion.** One wing beat in about 6 s, long glides between, and a body that follows the beat. It crosses the moon in about 8 s.
 - **Look.** Always against light: a dark shape with a thin burning outline, wing membranes that let some light through, often half hidden by
   cloud (15, 16). Its form comes from the silhouette: long neck and tail, horned head, wings with visible finger bones and torn edges.
-- **Without it.** It can be switched off, and moon, rings and rain still carry the scene. That is also the fallback if it stays crude: a bad
+- **Without it.** It can be switched off, and moon, tears and rain still carry the scene. That is also the fallback if it stays crude: a bad
   dragon costs more than none.
 
 ## Numbers
@@ -210,10 +213,10 @@ pause or restart them.
 2. **Flight and ground.** Horizon, ridges, haze, scarred terrain, the camera's tilt, the belt passing as
    light only, and the exact loop. Aim at frames 01 and 09: send me one capture of a distant barrage beside frame 09, and go on.
 3. **Meteors and impacts.** The full chain from glow to cooling crater, and the burnt land it leaves behind.
-4. **Moon, rings and cycle.** All four phases, without the dragon. **Stop: show me the capture set, a recording of the cycle at half
+4. **Moon, tears and cycle.** All four phases, without the dragon. **Stop: show me the capture set, a recording of the cycle at half
    size and double speed, and 10 s under the rain at real speed and 24 fps.**
 5. **Dragon.** First the silhouette alone: eight poses through one wing beat, black on white, at 190 and 750 pixels wide. Improve it until
-   the critic, not told what it is, names it a dragon at both sizes. Then its flight, fireballs and rings in the scene. **Stop: show me the
+   the critic, not told what it is, names it a dragon at both sizes. Then its flight and fireballs in the scene. **Stop: show me the
    crossing of the moon and one wing beat under the rain.**
 6. **Finish.** Grading, tiers, Wallpaper Engine properties. Then ask me to close Unity for the final benchmark, and I run it on my desktop.
 
@@ -222,7 +225,7 @@ tier of all, because the GPU then only decodes video.
 
 ## Verification
 - **Capture set.** One command, under two minutes, at 3440x1440 and High. Six fixed scene times: dark land with a distant barrage, a near meteor inside a cloud,
-  the moon with a ring, the open moon with the dragon, a dust column, burnt land with a fresh crater. Three strips of eight frames: near
+  the moon with a tear, the open moon with the dragon, a dust column, burnt land with a fresh crater. Three strips of eight frames: near
   meteor, impact, wing beat. One strip of twelve frames over the whole cycle. `?t=`, `?seed=` and `?tier=` select the state.
 - **Numbers first.** The same command prints the luma values against the table, meteor speeds, and the difference between the first and
   last frame of the loop.

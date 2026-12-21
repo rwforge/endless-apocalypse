@@ -36,3 +36,4 @@ fn volW(t: f32) -> f32 { return log(max(t, VT0) / VT0) / log(VT1 / VT0); }
 fn hg(c: f32, g: f32) -> f32 { let k = 1.0 + g * g - 2.0 * g * c; return (1.0 - g * g) / (k * sqrt(k)); } // isotropic = 1
 fn ign(p: vec2f) -> f32 { return fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715)))); }
 fn hash21(p: vec2f) -> f32 { var q = fract(vec3f(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+fn landUV(x: vec2f) -> vec2f { return vec2f(x.x * u.lay.x + x.y * u.lay.y, -x.x * u.lay.y + x.y * u.lay.x) / 96.0 + u.lay.zw; } // the land tile

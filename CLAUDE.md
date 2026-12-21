@@ -6,6 +6,7 @@
 These win over `PROMPT.md` where they differ.
 - **No cloud below us and no cloud towers.** Below is land: ridges, plains, craters; only thin mist in the valleys. The one cloud layer is the
   overcast above. Towers and the lower deck were built in milestone 1 and dropped.
+- **No violet rings and no sparks on the moon.** Built in milestone 4 and dropped: arbitrary, detached from the scene. Tears took their place.
 - **Clouds react to the strikes.** The overcast is thick and already open in places; meteors come down through and in front of those wells and
   light their walls.
 - **Large, dusty impacts below** are the main spectacle. All dust comes from an impact.
@@ -16,7 +17,7 @@ These win over `PROMPT.md` where they differ.
   `src/host.js` Wallpaper Engine; `src/gpu.js` passes declared by a list of bindings.
 - `src/wgsl/field.wgsl` the overcast, shared by the light volume and the cloud march. `light.wgsl` fills the light volume, `haze.wgsl` sums the
   air, `cloud.wgsl` marches overcast and plumes, `plume.wgsl` is an impact's dust and fire, `resolve.wgsl` upsamples with history.
-- `sparks.wgsl` the sparks round a fire column, `arcs.wgsl` thrown debris, `sky.wgsl` moon, its pieces and the rings.
+- `sparks.wgsl` the sparks round a fire column, `arcs.wgsl` thrown debris, `sky.wgsl` moon, its pieces and the glow behind a tear.
 - `gen_*.wgsl` make noise, weather and land once at start. `ground.wgsl` draws the land, `scar.wgsl` new craters into a map laid out like the view,
   `gtaa.wgsl` smooths the land, `post.wgsl` is the film curve.
 - `node build.mjs` joins it all into `index.html`, which is the product.
@@ -29,6 +30,8 @@ These win over `PROMPT.md` where they differ.
 - `node tools/set.mjs set` the capture set with its numbers: luma, meteor pace, full lists, the loop's first against last frame.
 - `node tools/rec.mjs <out.mp4> <w>x<h> "<query>" <t0> <t1> <scene seconds a frame>` records; `python tools/cycle.py` reads luma by phase and the
   flash rules from a recording, `python tools/pops.py` finds what jumps in one frame. Run it after any change to events or lifetimes.
+- `node tools/still.mjs "<query>" <time> <out.png>` holds scene time still: what still changes is sampling noise. `node tools/ab.mjs <rounds> "<times>"
+  <folder> ...` compares builds on the shared GPU, interleaved, best time kept; two runs of one build differ by over 10% otherwise.
 - `node tools/bench.mjs high "<name>|<query>|<time>" ...` cost, with the yardstick that says whether the run counts.
 
 ## Breaks silently
@@ -38,7 +41,7 @@ These win over `PROMPT.md` where they differ.
 - `src/wgsl/yard.wgsl` is the yardstick: changing it voids `tools/yardstick.json`.
 - A full event list drops what comes last, which shows as things popping: `set.mjs` must print 0 turned away. The limits stand in `scene.js`
   and again as loop bounds in `cloud.wgsl`, `light.wgsl` and `ground.wgsl`.
-- What has a lifetime must have faded before it is dropped (dust 44 s, trails 20 s), and strikes outlive the ring they came from.
+- What has a lifetime must have faded before it is dropped (dust 44 s, trails 20 s), and strikes outlive the tear they came through.
 - A scrolling noise phase (`u.n0.y` and the like) may only be multiplied by whole numbers, or it jumps each time the phase wraps.
 - `plume()` in `scene.js` works out the box the march searches from the same towers `plume.wgsl` builds: change both, or dust is cut off flat.
-- `RING_ALT` in `scene.js` is the 29 in `sky.wgsl`.
+- `TEAR_ALT` in `scene.js` is the 27 in `sky.wgsl`, and the sparks' `PER` is the 2600 in `render.js`.

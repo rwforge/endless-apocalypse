@@ -1,5 +1,5 @@
 // ---- renderer: textures, passes, one frame
-const UF = ['cam', 'cR', 'cU', 'cF', 'pcam', 'pR', 'pU', 'pF', 'res', 'cres', 'jit', 'num', 'n0', 'n1', 'n2', 'n3', 'n4', 'cl', 'key', 'keyC', 'moon', 'moonC', 'amb', 'bou', 'haz', 'hazC', 'skyC', 'glow', 'belt', 'film', 'lift', 'veil', 'lay', 'gjit', 'lit', 'tim', ['openA', 3], ['openB', 3], 'mstat', ['ring', 3], ['ringB', 3],
+const UF = ['cam', 'cR', 'cU', 'cF', 'pcam', 'pR', 'pU', 'pF', 'res', 'cres', 'jit', 'num', 'n0', 'n1', 'n2', 'n3', 'n4', 'cl', 'key', 'keyC', 'moon', 'moonC', 'amb', 'bou', 'haz', 'hazC', 'skyC', 'glow', 'belt', 'film', 'lift', 'veil', 'lay', 'gjit', 'lit', 'tim', ['openA', 3], ['openB', 3], 'mstat', ['tear', 3], ['shock', 3],
   ['holeA', 8], ['holeB', 8]];
 const UO = {}; let USIZE = 0;
 for (const f of UF) { const [n, k] = Array.isArray(f) ? f : [f, 1]; UO[n] = USIZE; USIZE += 4 * k; }
@@ -57,7 +57,7 @@ async function buildPasses() {
   P.resolve = makePass({ name: 'resolve', compute: true, binds: { tCloud: T2, tCDist: T2, tDist: T2U, tHist: T2, oHist: O2 }, code: V.resolve });
   P.compose = makePass({ name: 'compose', binds: { tNoise: T3, tCl: T2, tCDist: T2, tLandC: T2, tDist: T2U, tHaze: T3 }, code: F + V.sky + V.compose, targets: [{ format: HDR }] });
   P.meteor = makePass({ name: 'meteor', topology: 'triangle-strip', binds: { mets: 'storage:array<Met>', tNoise: T3, tCl: T2, tCDist: T2, tDist: T2U, tHaze: T3 }, code: V.meteor, targets: [{ format: HDR, blend: { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] });
-  P.arcs = makePass({ name: 'arcs', topology: 'triangle-strip', binds: { plumes: 'storage:array<Plume>', tNoise: T3, tCl: T2, tCDist: T2, tDist: T2U, tHaze: T3 }, code: V.plume + V.arcs, targets: [{ format: HDR, blend: { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] });
+  P.arcs = makePass({ name: 'arcs', topology: 'triangle-strip', binds: { plumes: 'storage:array<Plume>', tLand: T2, tNoise: T3, tCl: T2, tCDist: T2, tDist: T2U, tHaze: T3 }, code: V.plume + V.arcs, targets: [{ format: HDR, blend: { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] });
   P.sparks = makePass({ name: 'sparks', topology: 'triangle-strip', binds: { plumes: 'storage:array<Plume>', tNoise: T3, tCl: T2, tCDist: T2, tDist: T2U, tHaze: T3 }, code: V.plume + V.sparks, targets: [{ format: HDR, blend: { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] });
   P.down = makePass({ name: 'down', fs: 'down', binds: { tIn: T2 }, code: F + V.bloom, targets: [{ format: HDR }] });
   P.up = makePass({ name: 'up', fs: 'up', binds: { tIn: T2 }, code: F + V.bloom, targets: [{ format: HDR, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] });
@@ -115,7 +115,7 @@ function basis(prev) {
   const cy = cos(S.yaw), sy = sin(S.yaw), cp = cos(S.pitch), sp = sin(S.pitch), cr = cos(S.roll), sr = sin(S.roll);
   const fx = sy * cp, fy = sp, fz = cy * cp, rx = cy, rz = -sy;
   const ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx; // forward x right
-  const tx = tan(S.hfov * 0.5 * DEG) * min(1, (W / H) / (3440 / 1440)), ty = tx * H / W;
+  const tx = tan(S.hfov * 0.5 * DEG) * min(1, (W / H) / (3440 / 1440)), ty = tx * H / W; S.tx = tx;
   set4('cF', fx, fy, fz, 0); set4('cR', rx * cr + ux * sr, uy * sr, rz * cr + uz * sr, tx); set4('cU', ux * cr - rx * sr, uy * cr, uz * cr - rz * sr, ty);
   set4('cam', S.cx, S.ch, 0, 0);
 }
@@ -132,7 +132,7 @@ function uniforms(t) {
   copy('cl', S.cl); copy('key', S.key); copy('keyC', S.keyC); copy('moon', S.moon, S.moonR); copy('moonC', S.moonC); copy('amb', S.amb); copy('bou', S.bou); copy('haz', S.haz); copy('hazC', S.hazC);
   copy('skyC', S.sky); copy('glow', S.glow); set4('belt', S.belt, 0, 0, 0); { const p = 2 * (LOOP ? TILES.n2[0] : TILES.n2[1]); set4('veil', S.veil, fract(S.flown / p), S.nP, 0); } set4('film', S.exposure * settings.brightness, S.bloom, 0, 0); copy('lift', S.lift);
   const lu = S.flown * LAY[1] / 96, lv = S.flown * LAY[0] / 96; set4('lay', LAY[0], LAY[1], fract(lu), fract(lv));
-  const gj = GJ[frameNo & 7]; set4('gjit', gj[0] * 2 / W, gj[1] * 2 / H, 2 * UD[UO.cU + 3] / H, 0); copy('lit', S.lit); set4('tim', TAU * fract(t / CYCLE), S.tc, 0, mod(t, CYCLE)); UD.set(S.openA, UO.openA); UD.set(S.openB, UO.openB); set4('mstat', S.crack, S.spark, 0.25 / settings.fps, 0); UD.set(S.ring, UO.ring); UD.set(S.ringB, UO.ringB);
+  const gj = GJ[frameNo & 7]; set4('gjit', gj[0] * 2 / W, gj[1] * 2 / H, 2 * UD[UO.cU + 3] / H, 0); copy('lit', S.lit); set4('tim', TAU * fract(t / CYCLE), S.tc, 0, mod(t, CYCLE)); UD.set(S.openA, UO.openA); UD.set(S.openB, UO.openB); set4('mstat', S.crack, 0, 0.25 / settings.fps, 0); UD.set(S.tear, UO.tear); UD.set(S.shock, UO.shock);
   UD.set(S.HA, UO.holeA); UD.set(S.HB, UO.holeB);
   queue.writeBuffer(ubo, 0, UD); if (S.nL) queue.writeBuffer(lbo, 0, S.L, 0, S.nL * 8); if (S.nM) queue.writeBuffer(mbo, 0, S.M, 0, S.nM * 12);
   if (S.nC) queue.writeBuffer(cbo, 0, S.C, 0, S.nC * 8); if (S.nP) queue.writeBuffer(pbo, 0, S.P, 0, S.nP * 12);
@@ -159,7 +159,7 @@ function draw(t) {
   r.setBindGroup(0, commonBG); r.setPipeline(P.compose.pipe); r.setBindGroup(1, bindGroup(P.compose, 'c' + a, { tCl: cl, tLandC: land })); r.draw(3);
   if (S.nM) { r.setPipeline(P.meteor.pipe); r.setBindGroup(1, bindGroup(P.meteor, 'm' + a, { tCl: cl })); r.draw(4, S.nM); }
   if (S.nP) { r.setPipeline(P.arcs.pipe); r.setBindGroup(1, bindGroup(P.arcs, 'e' + a, { tCl: cl })); r.draw(26, S.nP * 30);
-    r.setPipeline(P.sparks.pipe); r.setBindGroup(1, bindGroup(P.sparks, 's' + a, { tCl: cl })); r.draw(4, S.nP * 1300); }
+    r.setPipeline(P.sparks.pipe); r.setBindGroup(1, bindGroup(P.sparks, 's' + a, { tCl: cl })); for (let i = 0; i < S.nP; i++) if (S.P[i * 12 + 6] > 0 && S.P[i * 12 + 11] > 0.02) r.draw(4, 2600, 0, i * 2600); }
   r.end();
   const nb = tier.bloom;
   for (let i = 0; i < nb; i++) { r = e.beginRenderPass({ colorAttachments: [att(G['bl' + i])], timestampWrites: i ? undefined : tsw(6) }); r.setBindGroup(0, commonBG); r.setPipeline(P.down.pipe); r.setBindGroup(1, bindGroup(P.down, i, { tIn: i ? 'bl' + (i - 1) : 'hdr' })); r.draw(3); r.end(); }

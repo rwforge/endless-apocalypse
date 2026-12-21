@@ -16,7 +16,7 @@ async function lock() {
   }
   throw new Error('another capture still holds ' + LOCK);
 }
-export async function openPage(query, w = 3440, h = 1440) {
+export async function openPage(query, w = 3440, h = 1440, page = pathToFileURL(path.join(ROOT, 'index.html')).href) {
   await lock();
   os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL); // Chrome inherits it
   const dir = mkdtempSync(path.join(os.tmpdir(), 'wall-'));
@@ -44,7 +44,7 @@ export async function openPage(query, w = 3440, h = 1440) {
   const evaluate = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
   const close = async () => { try { await Promise.race([send('Browser.close'), new Promise((r) => setTimeout(r, 2000))]); } catch {} try { proc.kill(); } catch {} await new Promise((r) => setTimeout(r, 400)); try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {} unlock(); };
   const goto = async (query) => {
-    await send('Page.navigate', { url: pathToFileURL(path.join(ROOT, 'index.html')).href + '?driven&' + query });
+    await send('Page.navigate', { url: page + '?driven&' + query });
     for (let i = 0; i < 300; i++) { await new Promise((r) => setTimeout(r, 100)); const s = await evaluate('window.__failed ? "fail:" + window.__failed : window.__ready ? "ok" : ""').catch(() => ''); if (s === 'ok') return; if (s) throw new Error(s + '\n' + logs.join('\n')); }
     throw new Error('page did not get ready\n' + logs.join('\n'));
   };

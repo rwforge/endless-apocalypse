@@ -10,10 +10,11 @@ fn scr(p: vec3f) -> vec3f { let d = p - camPos(); let w = max(dot(d, u.cF.xyz), 
   let an = h1 * 6.2831853; let d = vec2f(cos(an), sin(an)); let el = 0.35 + 1.00 * h2; let sp = sqrt(R) * (0.28 + 0.72 * h3);
   let v = vec2f(cos(el), sin(el)) * sp; let born = 1.6 * hash21(vec2f(j + 120.0, s));
   let t1 = age - born; let k = f32(vi >> 1u) / f32(SEG); let t = t1 - k * min(0.45 + 1.5 * h2, t1 * 0.55); if (t1 <= 0.0) { return o; }
-  let a = scr(at(P, d, v, t)); let b = scr(at(P, d, v, t + 0.05)); var dir = b.xy - a.xy; dir /= max(length(dir), 1e-6);
+  let here = at(P, d, v, t); let flying = step(textureSampleLevel(tLand, sRep, landUV(here.xz), 1.0).x, altitude(here)); // what has landed is dark, but keeps its place in the ribbon
+  let a = scr(here); let b = scr(at(P, d, v, t + 0.05)); var dir = b.xy - a.xy; dir /= max(length(dir), 1e-6);
   let px = 2.0 * u.res.w; let w0 = R * (0.005 + 0.016 * h3 * h3) / (u.cU.w * a.z); let w = max(w0 * (1.0 - 0.75 * k), px * 0.8) * 2.2; let side = f32(vi & 1u) * 2.0 - 1.0;
   let q = a.xy + vec2f(-dir.y, dir.x) * w * side; o.pos = vec4f(q.x * u.cU.w / u.cR.w, q.y, 0.5, 1.0);
-  o.q = vec2f(k, side * 2.2); let life = exp(-age / 3.6) * (1.0 - smoothstep(8.0, 11.0, age)); o.g = vec3f(life * min(w0 / (px * 0.8), 1.0), h2, 0.0); o.z = a.z; return o;
+  o.q = vec2f(k, side * 2.2); let life = exp(-age / 3.6) * (1.0 - smoothstep(8.0, 11.0, age)); o.g = vec3f(flying * life * min(w0 / (px * 0.8), 1.0), h2, 0.0); o.z = a.z; return o;
 }
 @fragment fn fs(v: V) -> @location(0) vec4f {
   let gd = textureLoad(tDist, vec2i(v.pos.xy), 0).x; if (gd > 0.0 && gd < v.z) { discard; }

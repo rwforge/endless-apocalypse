@@ -2,7 +2,6 @@
 struct V { @builtin(position) pos: vec4f, @location(0) p: vec3f, @location(1) c: vec3f }
 struct Light { p: vec4f, c: vec4f }
 const NX = 1300.0; const NZ = 1100.0;
-fn landUV(x: vec2f) -> vec2f { return vec2f(x.x * u.lay.x + x.y * u.lay.y, -x.x * u.lay.y + x.y * u.lay.x) / 96.0 + u.lay.zw; }
 fn unlay(g: vec2f) -> vec2f { return vec2f(g.x * u.lay.x - g.y * u.lay.y, g.x * u.lay.y + g.y * u.lay.x); }
 fn heightAt(x: vec2f, lod: f32) -> f32 { return textureSampleLevel(tLand, sRep, landUV(x), lod).x; }
 // small fires, as points: never thinner than a pixel, only dimmer
@@ -80,14 +79,14 @@ struct O { @location(0) c: vec4f, @location(1) d: vec4f }
     c += I * sh * (alb * nl + spec * nl);
   }
   // heat: crater floors, ember rivers in the valleys, scattered fires
-  let pool = scar.y * (1.0 - smoothstep(0.22, 0.60, length(vec2f(gr, ga)))); // it lies on the floor and runs off the walls
+  let lie = length(g0 + er * gr + ea * ga); let pool = scar.y * (1.0 - smoothstep(0.16, 0.42, lie)); // it lies on the floor and runs off walls and mountainsides
   c += vec3f(1.0, 0.27, 0.050) * pool * pool * 7.0 + vec3f(1.0, 0.11, 0.016) * pool * 0.8;
   if (burnt > 0.003) {
     let cl1 = textureSampleLevel(tNoise, sRep, vec3f(v.p.xz * u.n2.x + vec2f(0.0, u.n2.y), 0.21), 0.0); let cl2 = textureSampleLevel(tNoise, sRep, vec3f(v.p.xz * u.n3.x + vec2f(0.0, u.n3.y), 0.77), 0.0);
     let foot = max(fw * 0.65, vec2f(0.004));
     // most of the plain is dark; fire holds on in a few places, densest in their middle
-    let cc = cl1.z * 0.55 + cl2.w * 0.30 + cl2.x * 0.18; let cluster = smoothstep(0.60, 0.80, cc); let level = 1.0 - smoothstep(0.10, 0.34, max(steep, length(vec2f(gr, ga))));
-    let f = (fires(v.p.xz, foot, 120.0, cluster * cluster, 1.0) + fires(v.p.xz, foot, 31.0, 0.35 * cluster + 0.012, 5.0) * 5.0) * level;
+    let cc = cl1.z * 0.55 + cl2.w * 0.30 + cl2.x * 0.18; let cluster = smoothstep(0.60, 0.80, cc); let level = 1.0 - smoothstep(0.10, 0.34, lie);
+    let f = (fires(v.p.xz, foot, 120.0, cluster * cluster, 1.0) + fires(v.p.xz, foot, 31.0, 0.35 * cluster + 0.003, 5.0) * 5.0) * level;
     // ember rivers wind over the plains: contours of a slow noise, with side arms, crusted over in places; never thinner than a pixel, only dimmer
     let v1 = cl2.z + (k0.x - 0.45) * 0.030 + (cl1.x - 0.5) * 0.10; let v2 = cl1.w + (k0.w) * 0.020 + (cl2.x - 0.5) * 0.12; let px = max(fw.x, fw.y); let f1 = px * u.n3.x * 5.0; let f2 = px * u.n2.x * 5.0; let d1 = abs(v1 - 0.5); let d2 = abs(v2 - 0.5);
     let w1 = max(0.0075, f1 * 0.8); let w2 = max(0.0035, f2 * 0.8); let main_ = exp(-d1 * d1 / (w1 * w1)) * 0.0075 / w1; let arm = exp(-d2 * d2 / (w2 * w2)) * 0.0035 / w2 * smoothstep(0.10, 0.02, d1);
