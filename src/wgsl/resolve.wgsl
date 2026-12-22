@@ -19,7 +19,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let g = exp(-9.0 * abs(log(max(d.y, 0.1) / gd)));
     let w = exp(-mix(2.0, 1.0, smoothstep(40.0, 140.0, d.x)) * dot(o, o)) * (g + 1e-3);
     acc += s * w; wa += w; dist += d.x * w; near = max(near, w);
-    let v = g + 0.02; m1 += s * v; m2 += s * s * v; wm += v;
+    let v = (g + 0.02) * exp(-dot(o, o)); // soft, or one stray sample shifts the bounds of a whole square of pixels, and edges turn into steps
+    m1 += s * v; m2 += s * s * v; wm += v;
   } }
   let cur = acc / wa; dist /= wa; m1 /= wm; m2 /= wm;
   var outc = cur;
@@ -41,7 +42,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         + textureSampleLevel(tHist, sCl, vec2f(t12.x, t3.y), 0.0) * (w12.x * w3.y);
       h /= w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
       let hs = squash(max(h, vec4f(0.0)));
-      let sd = sqrt(max(m2 - m1 * m1, vec4f(0.0))) * 1.25 + 0.0015;
+      let sd = sqrt(max(m2 - m1 * m1, vec4f(0.0))) * 1.6 + 0.0015;
       let dv = hs - m1; let r = max(max(abs(dv.x) / sd.x, abs(dv.y) / sd.y), max(abs(dv.z) / sd.z, abs(dv.w) / sd.w));
       let hc = m1 + dv / max(r, 1.0);
       // on an edge each frame's sample falls on one side or the other: there the average of many frames is the right answer

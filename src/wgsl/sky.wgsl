@@ -78,14 +78,14 @@ fn sky(rd: vec3f) -> vec4f { // rgb, and how much of it is the moon or its shard
   if (dot(rd, u.moon.xyz) > 0.5) {
     let k = onDisc(rd); let kn = rough(k) - k;
     for (var j = 0; j < LOOSE; j++) {
-      let A = u.shA[j]; let B = u.shB[j]; let v = k - A.xy; let hw = HALF[j]; if (B.x < 0.5 || B.z > 12.0 || abs(v.x) > 0.30 || v.y < -0.20 || v.y > 1.5) { continue; }
+      let A = u.shA[j]; let B = u.shB[j]; let v = k - A.xy; let hw = HALF[j]; if (B.x < 0.5 || B.z > 12.0 || abs(v.x) > 0.42 || v.y < -0.42 || v.y > 1.5) { continue; }
       let hot = smoothstep(0.8, 4.0, B.z);
       if (v.y > 0.0) { let n = textureSampleLevel(tNoise, sRep, vec3f(k.x * 4.6 + f32(j) * 0.37, v.y * 1.2 - B.z * 0.16, f32(j) * 0.21), 0.0); let l = v.y / (0.15 + (0.5 + 5.0 * hw) * hot); let wd = hw * (0.45 + 0.55 * l); let y = v.x + (n.z - 0.5) * 0.16 * l; c += vec3f(1.0, 0.21, 0.035) * exp(-y * y / (wd * wd)) * smoothstep(0.30, 0.75, n.x + 0.35 * (1.0 - l)) * pow(sat(1.0 - l), 1.6) * 2.2 * hot * smoothstep(0.96, 1.10, length(k)); }
       for (var m = 0; m < 4; m++) { // crumbs
         let h = fract(vec3f(f32(j) * 0.731 + f32(m) * 0.377, f32(j) * 0.419 + f32(m) * 0.613, f32(j) * 0.157 + f32(m) * 0.829)); let q = v - vec2f((h.x - 0.5) * (0.9 * hw + 0.075 * B.z), (h.y - 0.35) * hw * 1.4 + 0.030 * h.z * B.z * B.z) + kn * 0.5; let r = hw * (0.10 + 0.20 * h.z); let e = r - length(q * vec2f(1.0, 0.7 + 0.6 * h.x));
         if (e > 0.0) { let cv = smoothstep(0.0, 0.004, e); c = mix(c, vec3f(0.05, 0.010, 0.006) + vec3f(1.0, 0.22, 0.035) * (0.25 + 1.5 * exp(-e * 260.0)), cv); body = mix(body, 1.0, cv); }
       }
-      if (dot(v, v) > hw * hw * 9.0) { continue; }
+      if (dot(v, v) > 0.16) { continue; } // a long plate reaches much further than its half width
       // it tips as it falls, so one sees it narrow and widen
       let tip = 0.70 + 0.30 * cos(B.z * (0.9 + 0.13 * f32(j % 5)) ); let cs = cos(A.z); let sn = sin(A.z); let grow_ = 1.0 + 0.05 * min(B.z, 3.0); let w0 = vec2f(v.x * cs + v.y * sn, (-v.x * sn + v.y * cs) / tip) / grow_; let q = w0 + SEALS[j]; let p = plate(rough(q));
       let off = vec2f(0.0, hw * 0.34 * sqrt(max(1.0 - tip * tip, 0.0)) + hw * 0.08); let w1 = vec2f(v.x * cs + v.y * sn - off.x, (-v.x * sn + v.y * cs + off.y) / tip) / grow_; let p2 = plate(rough(w1 + SEALS[j]));

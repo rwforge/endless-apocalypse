@@ -11,8 +11,10 @@ fn litDust(m: vec4f, v: vec4f, tau: f32, rd: vec3f, cav: f32) -> vec3f {
   let c = dot(rd, v.xyz); let ph = 0.62 * hg(c, 0.5) + 0.38 * hg(c, -0.18);
   return m.rgb * (m.w * ph * exp(-tau) * 1.7 * mix(1.0, cav, 0.35) + (0.40 * exp(-0.75 * tau) + 0.055 * exp(-0.08 * tau)) * cav);
 }
-// the plumes a ray can meet, with where it enters and leaves their surroundings
-var<private> pn: i32 = 0; var<private> pid: array<u32, 16>; var<private> p0: array<f32, 16>; var<private> p1: array<f32, 16>;
+// the plumes a ray can meet, with where it enters and leaves their surroundings. Too few and dust, fire or smoke is missing in a box-shaped piece:
+// over twelve seeds none met more than 34
+const MEET = 40;
+var<private> pn: i32 = 0; var<private> pid: array<u32, MEET>; var<private> p0: array<f32, MEET>; var<private> p1: array<f32, MEET>;
 fn gather(ro: vec3f, rd: vec3f, tEnd: f32) {
   let hd = length(rd.xz); let d = rd.xz / max(hd, 1e-4);
   for (var i = 0u; i < u32(u.veil.z) && i < 176u; i++) {
@@ -22,7 +24,7 @@ fn gather(ro: vec3f, rd: vec3f, tEnd: f32) {
       let s = clamp((b * dq - e) / den, 0.0, TRAIL); let c = P.a.xyz - P.c.xyz * s; let tc = dot(rd, c - ro); let wmax = R * 2.0 + 0.05;
       if (tc < 0.5 || distance(ro + rd * tc, c) > wmax) { continue; }
       let hl = wmax / sqrt(den) * 1.2; let t1 = min(tc + hl, tEnd); if (tc - hl >= t1) { continue; }
-      if (pn < 16) { pid[pn] = i; p0[pn] = max(tc - hl, 0.1); p1[pn] = t1; pn++; } continue;
+      if (pn < MEET) { pid[pn] = i; p0[pn] = max(tc - hl, 0.1); p1[pn] = t1; pn++; } continue;
     }
     let B = P.c.z; let o = P.a.xz - ro.xz;
     let m = dot(o, d); let k = B * B - (dot(o, o) - m * m); if (k <= 0.0) { continue; }
@@ -30,7 +32,7 @@ fn gather(ro: vec3f, rd: vec3f, tEnd: f32) {
     // above the cap or under the ground all the way: not met
     let a0 = altitude(ro + rd * t0); let a1 = altitude(ro + rd * t1); let top = P.c.y;
     if (min(a0, a1) > top) { continue; }
-    if (pn < 16) { pid[pn] = i; p0[pn] = t0; p1[pn] = t1; pn++; }
+    if (pn < MEET) { pid[pn] = i; p0[pn] = t0; p1[pn] = t1; pn++; }
   }
 }
 struct Near { v: vec4f, i: i32, c: f32 }

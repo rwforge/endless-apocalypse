@@ -175,9 +175,9 @@ function fireRains(t, tc) {
   for (let c = floor(t / CYCLE), j = c; j > c - 2; j--) for (let i = 0; i < RAINS.length; i++) { const q = RAINS[i], id = slotId(j, 1) * 8 + i; fireRain(t, j * CYCLE + q[0] + 3 * hash(id, SEED, 81), id, q[1], q[2], q[3]); }
 }
 // ---- the massive strikes: everything about them is slow. age: s since the strike
-function massive(x, z0, R, age, seed, tall = 1) {
+function massive(x, z0, R, age, seed, tall = 1) { // tall: 1 with a full column of fire, after a stone that was seen to fall; less for shards
   const z = z0 - SPEED * age, slow = R > 4 ? 0.42 : 0.60, w = R / 4.6, h0 = landAt(x, z), A = age * slow; if (age < 0 || age > 150 || z < 5) return;
-  const last = 900 * w * exp(-age / 1.2), I = (1200 + 1800 * tall) * Math.pow(w, 1.6) * (1 - exp(-Math.pow(age / (0.8 + 0.52 * R), 1.7))) * exp(-age / (4 + 3.4 * R));
+  const last = tall < 1 ? 0 : 900 * w * exp(-age / 1.2), I = (1200 + 1800 * tall) * Math.pow(w, 1.6) * (1 - exp(-Math.pow(age / (0.8 + 0.52 * R), 1.7))) * exp(-age / (4 + 3.4 * R));
   if (I + last > 2) light(x, yAt(h0 + 0.5 + 1.6 * R * (1 - exp(-age / 6)), x, z), z, R * mix(1.1, 2.3, smooth(0, 3, age)), I + last, I * (0.32 - 0.13 * smooth(0, 25, age)) + last * 0.34, I * (0.075 - 0.048 * smooth(0, 25, age)) + last * 0.10, mix(20 + 16 * R, 60 + 28 * R, smooth(0, 5, age)));
   if (A < 44) plume(x, z, R, A, seed, h0, tall); crater(x, z, R * 0.6, age * 0.5, seed);
 }
