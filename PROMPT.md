@@ -91,8 +91,8 @@ Three sources, so that the scene never depends on one spot in the sky:
 - **Fire rains** are the recurring motif, seven in a cycle: a volley of six to thirteen strikes among many small ones, falling out of the overcast itself,
   which glows from within where they come through and gives them shreds of cloud to drag along. No hole opens for them on cue.
 - **The seal**, once a cycle. Six times between 147 and 168 s, at uneven intervals, what is held inside tries to spread its wings and cannot. It strains
-  against the shell for two seconds, trembling harder and harder; plates rattle in their places, the fire behind it flares, and its shadow stands on the
-  glowing shell. Then five or so small, uneven plates snap off like the bars of a cage and fly outwards, spinning, with a burst of light through the
+  against the shell for two seconds, trembling harder and harder; plates rattle in their places and the cracks flare.
+  Then five or so small, uneven plates snap off like the bars of a cage and fly outwards, spinning, with a burst of light through the
   hole, splinters and embers. One piece of each push strikes the horizon, hard, one of them the size of a mountain; the rest burn up. A thin haze hangs in
   the holes. About nine seconds after each push a web of golden threads knits in from the rim and the crust closes behind it. The seams glow on and cool
   while the moon sets.
@@ -112,11 +112,12 @@ Three sources, so that the scene never depends on one spot in the sky:
 
 ### What is held in the moon
 - **The dragon of the film, sealed**, in one pose: shut in behind its own wings as at 4:48, knuckles high and uneven, the skin hanging between long
-  finger bones, claws and tail below. Its head is bowed out of sight: no face, no eyes. It never gets out, and is only ever a silhouette. That is why
+  finger bones, claws and tail below. Its head is bowed out of sight: no face, no eyes. It never gets out, and is seen only through the holes,
+  black against the fire: the shell is stone, and nothing shows through it. That is why
   the cycle can repeat: once in every cycle the seal nearly fails, and is mended.
 - **Look.** Black, with embers only along its bones; the skin lets a little of the fire through. Everything soft and half lost in haze.
 - **Motion.** Strain, tremble, a jerk outwards as the shell gives, then it sags. It never slides or turns.
-- **Without it.** It can be switched off; the shell still strains and breaks, without the shadow.
+- **Without it.** It can be switched off; the shell still strains and breaks, with only fire behind the holes.
 
 ## Numbers
 Luma is linear-light luma of the final image, as defined in `reference/README.md`. Values marked *ours* are choices, not measurements.

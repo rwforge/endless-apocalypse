@@ -9,7 +9,7 @@ These win over `PROMPT.md` where they differ.
 - **No violet rings, no sparks on the moon, no holes that open in the sky on cue.** Built in milestones 4 and 5 and dropped: arbitrary, staged.
 - **The dragon stays sealed in the moon** and is never seen whole. Its flight and flare-outs were built and dropped (commit b193f7d): it cheapened the
   scene, and a creature that breaks free cannot come round again every four minutes. The seal nearly fails once a cycle and mends. In
-  there it strains to spread its wings, only ever a silhouette, without a face. Dropped: a head in a large gap (silly), a curled-up body sliding about (a chicken).
+  there it strains to spread its wings, black behind the holes, without a face. Dropped: its shadow through the shell (the rock stopped looking solid), a head in a large gap (silly), a curled-up body sliding about (a chicken).
 - **The moon sinks** through the whole cycle and sets burning. It never flies off.
 - **Clouds react to the strikes.** The overcast is thick and already open in places; meteors come down through and in front of those wells and
   light their walls.
@@ -22,8 +22,7 @@ These win over `PROMPT.md` where they differ.
 - `src/wgsl/field.wgsl` the overcast, shared by the light volume and the cloud march. `light.wgsl` fills the light volume, `haze.wgsl` sums the
   air, `cloud.wgsl` marches overcast and plumes, `plume.wgsl` is an impact's dust and fire, `resolve.wgsl` upsamples with history.
 - `sparks.wgsl` the sparks round a fire column, `arcs.wgsl` thrown debris, `sky.wgsl` moon, shards and the inside of the gap, `moon.wgsl` the seal's plates.
-- `src/dragon.js` what the moon holds: one pose, modelled in radii of the moon's disc; `dragon.wgsl` draws it flat into `tDrag`, `sky.wgsl` puts it behind the holes and
-  throws its shadow on the shell. `strain()`, `seal()`, `dragon()`, `massive()` and `stones()` in `scene.js` run the climax. `node tools/captive.mjs` draws the silhouette.
+- `src/dragon.js` what the moon holds: one pose, modelled in radii of the moon's disc; `dragon.wgsl` draws it flat into `tDrag`, `sky.wgsl` puts it behind the holes. `strain()`, `seal()`, `dragon()`, `massive()` and `stones()` in `scene.js` run the climax. `node tools/captive.mjs` draws the silhouette.
 - `gen_*.wgsl` make noise, weather and land once at start. `ground.wgsl` draws the land, `scar.wgsl` new craters into a map laid out like the view,
   `gtaa.wgsl` smooths the land, `post.wgsl` is the film curve.
 - `node build.mjs` joins it all into `index.html`, which is the product.

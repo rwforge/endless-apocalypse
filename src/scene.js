@@ -153,7 +153,7 @@ function embers(t, tc0) { // tiny ones, far away, always falling into the belt
     if (hash(id, SEED, 72) > settings.activity * (b > 60 ? mix(0.22, 0.8, smooth(200, 90, b)) : b > -60 ? 1 : 0.25)) continue;
     const u = (hash(id, SEED, 73) * 2 - 1) * (0.55 + 0.45 * hash(id, SEED, 74)), x = u * z * 0.85 + 6, v = 1.5 + 1.4 * hash(id, SEED, 75), az = -0.32, n1 = 1 / sqrt(1 + az * az), r = z * (0.00045 + 0.00055 * hash(id, SEED, 76));
     const T = (15 - 0.8) / v, gx = x + az * v * T, h0 = landAt(gx, z - SPEED * age), alt = 15 - v * age - h0 * min(age / T, 1), since = age - T;
-    if (b > 75 && hash(id, SEED, 78) < 0.14) { strike(gx, z - SPEED * T, 0.42 + 0.22 * hash(id, SEED, 76), since, hash(id, SEED, 77), az * n1, -n1, 0, 5 * v, 0); continue; }
+    if (b > 75 && hash(id, SEED, 78) < 0.14) { strike(gx, z - SPEED * T, 0.42 + 0.22 * hash(id, SEED, 76), since, hash(id, SEED, 77), az * n1, -n1, 0, z * 0.13, 0); continue; }
     if (since >= 0) { if (since < 1.8) touch(gx, h0, z - SPEED * age, r, since, hash(id, SEED, 77), b > 75 && hash(id, SEED, 79) < 0.5); continue; }
     const k2 = smooth(0, 1.2, age);
     meteor(x + az * v * age, yAt(alt, x, z), z - SPEED * age, r, az * n1, -n1, 0, r * 13, 16 * k2, age, hash(id, SEED, 77), 0, v);

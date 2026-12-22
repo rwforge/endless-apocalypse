@@ -37,8 +37,7 @@ fn moonDisc(rd: vec3f) -> vec4f { // rgb, coverage
   let k = vec2f(dot(rd, e1), dot(rd, e2)) / sin(r); let m = length(k);
   let cov = 1.0 - smoothstep(0.992, 1.004, m); if (cov <= 0.0) { return vec4f(0.0); }
   let cr = crust(k); var o = cr.o; let b = cr.b; let d = cr.d;
-  // the fire inside flares up behind it as it strains: the shell glows through, but not where it stands before the light
-  let lamp = u.mstat.y; if (lamp > 0.01) { let sh = pow(held(k, 0.028, 12).a, 1.4); let l1 = smoothstep(0.0, 0.75, lamp); o = o * mix(1.0, mix(1.25, 0.15, sh), l1) + vec3f(1.0, 0.15, 0.018) * lamp * (1.0 - sh) * 1.9 * (0.30 + 1.0 * b.x) * (0.35 + 0.65 * sqrt(max(1.0 - m * m, 0.0))); }
+  let lamp = u.mstat.y; o *= 1.0 + 0.22 * lamp; // the cracks flare as it strains; the shell itself is stone, and nothing shows through it
   // the seal: a plate's outline burns through before it goes; then one looks inside
   let kr = rough(k); let p = plate(kr); var gap_ = 0.0;
   if (p.i < LOOSE) {
@@ -50,13 +49,13 @@ fn moonDisc(rd: vec3f) -> vec4f { // rgb, coverage
       let m3 = textureSampleLevel(tNoise, sRep, vec3f(k * vec2f(3.6, 2.4) + (m2.zw - 0.5) * 0.35 + vec2f(0.0, -t_ * 0.0180), 0.21), 0.0);
       let ep0 = vec2f(k.x, k.y - t_ * 0.022) * 26.0; let ec = floor(ep0); let eh = hash21(ec + 3.0); let ep = fract(ep0) - 0.5 - 0.6 * (vec2f(hash21(ec + 11.0), hash21(ec + 29.0)) - 0.5);
       let smoke = pow(smoothstep(0.22, 0.80, m1.x * 0.45 + m2.w * 0.55), 1.6) * (0.25 + 1.7 * m3.x * m3.x);
-      var ins = mix(vec3f(1.0, 0.070, 0.007), vec3f(1.0, 0.135, 0.015), sat(lamp * 0.8)) * (0.10 + 1.10 * smoke) * exp(-dot(k, k) * 0.7) * (0.55 + 2.6 * lamp) + vec3f(1.0, 0.24, 0.035) * step(0.80, eh) * exp(-dot(ep, ep) * 130.0) * 0.9;
+      var ins = mix(vec3f(1.0, 0.070, 0.007), vec3f(1.0, 0.135, 0.015), sat(lamp * 0.8)) * (0.22 + 1.10 * smoke) * exp(-dot(k, k) * 0.35) * (0.85 + 3.2 * lamp) + vec3f(1.0, 0.24, 0.035) * step(0.80, eh) * exp(-dot(ep, ep) * 130.0) * 0.9;
       let fresh = A.w * exp(-B.z * 3.4); ins += vec3f(1.0, 0.10 + 0.26 * fresh, 0.010 + 0.06 * fresh) * 9.0 * fresh * (0.35 + m3.x); // the burst through a new hole
-      let h = held(k, 0.012 + 0.010 * m1.z, 12); let lost = 0.04 + 0.20 * smoothstep(0.45, 0.80, m1.x); ins = ins * (1.0 - h.a * (1.0 - lost)) + h.rgb * (1.0 - lost) * (1.0 + 1.5 * lamp);
+      let h = held(k, 0.009 + 0.008 * m1.z, 12); let lost = 0.02 + 0.12 * smoothstep(0.45, 0.80, m1.x); ins = ins * (1.0 - h.a * (1.0 - lost)) + h.rgb * (1.0 - lost) * (1.0 + 1.5 * lamp);
       // the shell is thick: its broken side shows on the upper left, lit by what is inside; the edge is hot
       let wall = 1.0 - openAt(plate(rough(k + vec2f(-0.020, 0.026)))); ins = mix(ins, vec3f(0.11, 0.021, 0.010) * (0.25 + 1.1 * d.x) * (0.5 + 1.8 * lamp) + vec3f(1.0, 0.22, 0.034) * 0.35 * exp(-in_ * 90.0), wall * 0.92); ins += vec3f(1.0, 0.24, 0.036) * 1.5 * exp(-in_ * 260.0);
       // a thin haze hangs in the opening and creeps out over its rim
-      let mist = smoothstep(0.38, 0.72, m2.z * 0.45 + m3.w * 0.55); ins = mix(ins, vec3f(1.0, 0.165, 0.045) * (0.17 + 0.50 * lamp) * (0.6 + 0.8 * m2.x), (0.10 + 0.52 * mist) * smoothstep(0.0, 0.03, in_));
+      let mist = smoothstep(0.38, 0.72, m2.z * 0.45 + m3.w * 0.55); ins = mix(ins, vec3f(1.0, 0.165, 0.045) * (0.15 + 0.22 * lamp) * (0.6 + 0.8 * m2.x), (0.08 + 0.46 * mist) * (1.0 - 0.45 * min(lamp, 1.0)) * smoothstep(0.0, 0.03, in_));
       // mending: a web of molten gold knits in from the rim, and the crust closes behind it
       let gold = vec3f(1.0, 0.24, 0.032); let begun = smoothstep(0.0, 0.04, B.y);
       if (begun > 0.0) { let w1 = vor(vec3f(kr * 12.0 + (b.zw - 0.5) * 1.2, 0.5)).x; let w2 = vor(vec3f(kr * 25.0, 3.5)).x; let grown = B.y * 0.23; let there = smoothstep(grown + 0.004, grown - 0.022, p.hole + (d.x - 0.5) * 0.03) * begun;
@@ -64,7 +63,7 @@ fn moonDisc(rd: vec3f) -> vec4f { // rgb, coverage
       gap_ = open; o = mix(o, ins, open);
     }
   }
-  if (p.hole < 0.0 && p.hole > -0.14 && u.drag.y > 0.0) { let sm = textureSampleLevel(tNoise, sRep, vec3f(k * vec2f(2.2, 1.5) + vec2f(0.0, -u.tim.w * 0.012), 0.55), 0.0); let w = exp(p.hole * 26.0) * smoothstep(0.30, 0.75, sm.x) * u.drag.y; o = mix(o, vec3f(1.0, 0.20, 0.050) * (0.40 + 0.9 * lamp), 0.50 * w); }
+  if (p.hole < 0.0 && p.hole > -0.14 && u.drag.y > 0.0) { let sm = textureSampleLevel(tNoise, sRep, vec3f(k * vec2f(2.2, 1.5) + vec2f(0.0, -u.tim.w * 0.012), 0.55), 0.0); let w = exp(p.hole * 26.0) * smoothstep(0.30, 0.75, sm.x) * u.drag.y; o = mix(o, vec3f(1.0, 0.20, 0.050) * (0.40 + 0.3 * lamp), 0.42 * w); }
   return vec4f(o * u.moonC.w, cov * (1.0 + gap_));
 }
 fn sky(rd: vec3f) -> vec4f { // rgb, and how much of it is the moon or its shards, which stand nearer than the sky
