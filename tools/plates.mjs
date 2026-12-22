@@ -5,7 +5,7 @@ const S = (f) => path.join(ROOT, 'src', f), N = 150;
 let seed = 4711; const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
 const P = []; for (let n = 0; n < 200000 && P.length < N; n++) { const a = rnd() * 2 * Math.PI, r = Math.sqrt(rnd()) * 1.06, p = [r * Math.cos(a), r * Math.sin(a), 0.030 + 0.075 * rnd() ** 2.4]; if (P.every((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) > p[2] + q[2])) P.push(p); }
 // where, how many go, how many of those nearest stay: a wing's edge on the left, the right knuckle, the left one, the right edge, the claws, the fingers before its chest
-const PLACES = [[[-0.80, -0.02], 6, 2], [[0.47, 0.60], 7, 2], [[-0.58, 0.40], 6, 2], [[0.80, 0.02], 6, 2], [[0.04, -0.70], 6, 2], [[0.06, 0.02], 7, 3]];
+const PLACES = [[[-0.80, -0.02], 6, 2], [[0.47, 0.60], 7, 2], [[-0.58, 0.40], 6, 2], [[0.80, 0.02], 6, 2], [[0.10, -0.58], 5, 1], [[0.06, 0.02], 7, 3]];
 const used = new Set(), loose = [], of = [];
 PLACES.forEach(([c, go, stay], g) => { const near = P.map((p, i) => [Math.hypot(p[0] - c[0], p[1] - c[1]), i]).filter((q) => !used.has(q[1]) && Math.hypot(P[q[1]][0], P[q[1]][1]) < 0.93).sort((a, b) => a[0] - b[0]).slice(0, go + stay); near.forEach((q) => used.add(q[1])); for (let i = 0; i < stay; i++) { const m = Math.floor(near.length / 2); near.splice(m + Math.floor(rnd() * (near.length - m)), 1); } /* from the outer ones: a plate in the middle would hang on nothing */ near.forEach((q) => { loose.push(q[1]); of.push(g); }); });
 const list = [...loose, ...P.map((_, i) => i).filter((i) => !loose.includes(i))].map((i) => P[i]), f = (v) => v.toFixed(3);
