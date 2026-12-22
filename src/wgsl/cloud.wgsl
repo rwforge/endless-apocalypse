@@ -20,8 +20,9 @@ fn gather(ro: vec3f, rd: vec3f, tEnd: f32) {
   for (var i = 0u; i < u32(u.veil.z) && i < 176u; i++) {
     let P = plumes[i]; let R = P.a.w;
     if (P.b.z < 0.0) { // trail: nearest points of the ray and its line
-      let w0 = P.a.xyz - ro; let b = -dot(rd, P.c.xyz); let den = max(1.0 - b * b, 1e-3); let dq = dot(rd, w0); let e = -dot(P.c.xyz, w0);
-      let s = clamp((b * dq - e) / den, 0.0, TRAIL); let c = P.a.xyz - P.c.xyz * s; let tc = dot(rd, c - ro); let wmax = R * 2.0 + 0.05;
+      let bl = 0.5 * (max(P.b.x, 0.0) + 12.0 / P.c.w); let ax = P.a.xyz + vec3f(WIND.x, 0.0, WIND.y) * bl; // the middle of what the wind may have made of it (trailAt)
+      let w0 = ax - ro; let b = -dot(rd, P.c.xyz); let den = max(1.0 - b * b, 1e-3); let dq = dot(rd, w0); let e = -dot(P.c.xyz, w0);
+      let s = clamp((b * dq - e) / den, 0.0, TRAIL); let c = ax - P.c.xyz * s; let tc = dot(rd, c - ro); let wmax = R * 2.0 + 0.05 + 0.090 * bl;
       if (tc < 0.5 || distance(ro + rd * tc, c) > wmax) { continue; }
       let hl = wmax / sqrt(den) * 1.2; let t1 = min(tc + hl, tEnd); if (tc - hl >= t1) { continue; }
       if (pn < MEET) { pid[pn] = i; p0[pn] = max(tc - hl, 0.1); p1[pn] = t1; pn++; } continue;

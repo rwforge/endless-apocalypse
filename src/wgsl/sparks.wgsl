@@ -9,7 +9,7 @@ struct V { @builtin(position) pos: vec4f, @location(0) q: vec2f, @location(1) @i
   let n = floor(turn); let h3 = hash21(vec2f(j + 1000.0, s + n)); let h4 = hash21(vec2f(j + 1500.0, s + n)); let h5 = hash21(vec2f(j + 2000.0, s + n));
   let H = P.b.z * (1.0 - exp(-age / 1.6)) * (0.35 + 0.95 * h5); let y = H * (1.0 - (1.0 - ph) * (1.0 - ph)); let vy = 2.0 * H * (1.0 - ph) / life;
   let an = 6.2831853 * h3 + ph * 1.5; let r = R * (0.10 + 0.62 * sqrt(-log(1.0 - 0.93 * h4)) * (0.55 + 0.75 * ph) + ph * 0.9 * h4 * h4 * h4);
-  let c = P.a.xyz + vec3f(cos(an) * r, y, sin(an) * r) - camPos(); let w = max(dot(c, u.cF.xyz), 0.05); let a = vec2f(dot(c, u.cR.xyz), dot(c, u.cU.xyz)) / (u.cU.w * w);
+  let wn = WIND * (0.5 * P.b.w * age * windy(y) + 1.6 * ph * ph * life * (0.4 + h5)); let c = P.a.xyz + vec3f(cos(an) * r + wn.x, y, sin(an) * r + wn.y) - camPos(); let w = max(dot(c, u.cF.xyz), 0.05); let a = vec2f(dot(c, u.cR.xyz), dot(c, u.cU.xyz)) / (u.cU.w * w);
   let px = 2.0 * u.res.w; let w0 = R * (0.004 + 0.013 * pow(h2, 6.0)) / (u.cU.w * w); let ww = max(w0, px * 0.7) * 2.0; let len = ww + vy * u.mstat.z / (u.cU.w * w);
   let q = vec2f(f32(vi & 1u) * 2.0 - 1.0, f32(vi >> 1u) * 2.0 - 1.0); let e = a + q * vec2f(ww, len); o.pos = vec4f(e.x * u.cU.w / u.cR.w, e.y, 0.5, 1.0);
   o.q = q * 2.0; o.g = vec2f(P.c.w * smoothstep(0.0, 0.08, ph) * (1.0 - ph) * min(w0 / (px * 0.7), 1.0) * (1.0 - smoothstep(12.5, 17.5, age)), h4); o.z = w; return o;

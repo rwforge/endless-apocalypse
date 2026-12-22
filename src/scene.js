@@ -39,15 +39,15 @@ function inFrame(x0, z0, x1, z1, r) {
   return max(b0, b1) > -r && min(a0 - k * b0, a1 - k * b1) * n < r && min(-a0 - k * b0, -a1 - k * b1) * n < r;
 }
 function smoke(x, y, z, R, age, seed, dx, dy, dz, speed, left, bare) { // bare: drags no cloud along; left: km still to go to the ground
-  if (!inFrame(x, z, x - dx * 26, z - dz * 26, R * 2.1)) return;
+  if (!inFrame(x, z, x - dx * 26, z - dz * 26, R * 2.1 + 0.09 * age)) return;
   if (S.nP >= MAXP) { DROP[4]++; return; } const o = S.nP++ * 12, a = S.P; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = R; a[o + 4] = age; a[o + 5] = seed; a[o + 6] = bare ? -2 : -1; a[o + 7] = left; a[o + 8] = dx; a[o + 9] = dy; a[o + 10] = dz; a[o + 11] = speed; }
 function plume(x, z, R, age, seed, h0, pil) {
   if (!inFrame(x, z, x, z, R * 7)) return;
-  if (S.nP >= MAXP) { DROP[4]++; return; } const o = S.nP++ * 12, a = S.P; a[o] = x; a[o + 1] = yAt(h0, x, z); a[o + 2] = z; a[o + 3] = R; a[o + 4] = age; a[o + 5] = seed; a[o + 6] = mix(1.5 * R, min(6.5 + 7 * R, 26), pil); a[o + 7] = seed * 2 - 0.7; a[o + 8] = h0; a[o + 11] = pil;
+  if (S.nP >= MAXP) { DROP[4]++; return; } const o = S.nP++ * 12, a = S.P; a[o] = x; a[o + 1] = yAt(h0, x, z); a[o + 2] = z; a[o + 3] = R; a[o + 4] = age; a[o + 5] = seed; a[o + 6] = mix(1.5 * R, min(6.5 + 7 * R, 26), pil); a[o + 7] = 0.75 + 0.5 * seed; a[o + 8] = h0; a[o + 11] = pil; // [7]: how much of the wind it takes
   // the box the march looks in, from the same towers plume.wgsl builds: highest point over the sea, reach along the ground
   const quick = 1 + 0.9 * pil, out = 1 - exp(-age * quick / 9), up = (1 - exp(-age * quick / 7)) * (1 + age * 0.010); let top = 0;
   for (let i = 0; i < 6; i++) { const s1 = mod(seed * 13.7 + i * 0.381, 1), s2 = mod(seed * 7.3 + i * 0.617, 1); top = max(top, (0.9 + 1.7 * s2 * s2) * (1.25 - 0.55 * s1) * up + 1.18 * (0.34 + (0.46 + 0.50 * s2) * out)); }
-  top = max((top + 1.15) * R, a[o + 6] * 1.32 + 0.5 * R); a[o + 9] = h0 + top; a[o + 10] = R * (2.4 + 3.9 * out) + Math.abs(a[o + 7]) * 0.0064 * age * top; }
+  top = max((top + 1.15) * R, a[o + 6] * 1.32 + 0.5 * R); a[o + 9] = h0 + top; a[o + 10] = R * (2.4 + 3.9 * out) + a[o + 7] * 0.0082 * age * top / (1 + top / 12); }
 
 // the land tile lies at a slant in the live scene, so every lap crosses new ground; straight in the loop
 const LAY = LOOP ? [1, 0] : [0.97547, 0.22014], LAND = new Float32Array(256 * 256);

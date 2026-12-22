@@ -2,12 +2,15 @@
 // plumes: x, y of the ground, z, size R in km; age s, seed, height reached in km, drift; direction of flight, speed
 // a smoke trail is the same record with a negative height: its point is the head, or where it struck
 struct Plume { a: vec4f, b: vec4f, c: vec4f }
+// one steady wind for smoke, dust, fire and sparks: km a second ten kilometres up, across and ahead. It is weaker near the ground
+const WIND = vec2f(0.085, 0.024);
+fn windy(h: f32) -> f32 { return h / (1.0 + h / 12.0) * 0.1835; } // 0 on the ground, 1 at ten kilometres
 fn smax(a: f32, b: f32, k: f32) -> f32 { let h = max(k - abs(a - b), 0.0) / k; return max(a, b) + h * h * k * 0.25; }
 // x depth into it (km, negative outside), y heat, z 0 in creases to 1 on lobes, w height above ground in sizes
 // level: 0 the large lobes only, for shadows; 1 the next size; 2 everything
 fn plumeAt(p: vec3f, pl: Plume, foot: f32, level: i32) -> vec4f {
   let R = pl.a.w; let age = pl.b.x; let sd = pl.b.y;
-  let hr = altitude(p) - pl.c.x; let h = max(hr, 0.0); let lean = vec2f(pl.b.w, 0.35 * pl.b.w) * 0.006 * age * h; let q3 = vec3f(p.x - pl.a.x - lean.x, h, p.z - pl.a.z - lean.y) / R;
+  let hr = altitude(p) - pl.c.x; let h = max(hr, 0.0); let lean = WIND * (0.5 * pl.b.w * age * windy(h)); let q3 = vec3f(p.x - pl.a.x - lean.x, h, p.z - pl.a.z - lean.y) / R;
   let quick = 1.0 + 0.9 * pl.c.w; let out = 1.0 - exp(-age * quick / 9.0); let up = (1.0 - exp(-age * quick / 7.0)) * (1.0 + age * 0.010); let gone = smoothstep(18.0, 40.0, age);
   let rho = length(q3.xz);
   let lim = max(rho - pl.c.z / R, (hr - pl.c.y + pl.c.x) / R); if (lim > 0.3) { return vec4f(-lim * R, 0.0, 1.0, h / R); } // well outside its box
@@ -57,13 +60,15 @@ fn fireColour(h: f32) -> vec3f { let k = sat(h); return vec3f(1.0, 0.13 + 0.42 *
 // smoke left along a meteor's path: thin and hot behind the head, wide, torn and dark later
 const TRAIL = 26.0; // km of path that keeps smoke
 var<private> cloudy: f32 = 0.0; // 1 where trailAt found cloud and not smoke
-fn trailAt(p: vec3f, pl: Plume, foot: f32) -> vec4f {
+fn trailAt(p0: vec3f, pl: Plume, foot: f32) -> vec4f {
+  // the wind carries it off, most halfway up: on the ground it is weak, and above the smoke hangs from the cloud
+  let alt = altitude(p0); let blown = (max(pl.b.x, 0.0) + clamp(-dot(p0 - pl.a.xyz, pl.c.xyz), 0.0, TRAIL) / pl.c.w) * (0.10 + 0.90 * windy(max(alt, 0.0))) * (1.0 - 0.85 * smoothstep(11.0, 16.0, alt)); let p = p0 - vec3f(WIND.x, 0.0, WIND.y) * blown;
   let v = p - pl.a.xyz; let s = clamp(-dot(v, pl.c.xyz), 0.0, TRAIL); let tau = max(pl.b.x, 0.0) + s / pl.c.w;
   let ax = -pl.c.xyz * s; let r = v - ax; let R = pl.a.w; let sd = pl.b.y;
   let w = R * (0.09 + 0.105 * tau * exp(-tau * 0.055)); let d = length(r);
   cloudy = 0.0;
   // it tears cloud out of the overcast and drags it down behind it: a funnel that shoots downwards, hangs there and dissolves
-  let alt = altitude(p); let below = 17.0 - alt; let since = max(pl.b.x, 0.0) + max((15.5 - altitude(pl.a.xyz)) / max(-pl.c.y, 0.2), 0.0) / pl.c.w; // from inside the overcast, so it hangs from it
+  let below = 17.0 - alt; let since = max(pl.b.x, 0.0) + max((15.5 - altitude(pl.a.xyz)) / max(-pl.c.y, 0.2), 0.0) / pl.c.w; // from inside the overcast, so it hangs from it
   let reach = 3.2 + 4.6 * min(R, 2.0) * (1.0 - exp(-since / 1.1)); let torn = below > -1.0 && below < reach && since < 17.0 && since > 0.02 && pl.b.z > -1.5;
   let wb = max(w * 3.2, select(0.0, R * 2.1, torn)) + 0.1; if (d > wb) { return vec4f(wb * 0.7 - d, 0.0, 1.0, 0.0); }
   // measured from the point of impact, so the smoke stays where it was left while the head flies on
