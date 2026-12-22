@@ -5,7 +5,8 @@ fn smax(a: f32, b: f32, k: f32) -> f32 { let h = max(k - abs(a - b), 0.0) / k; r
 // id: which plume, for what the processor worked out once for this frame (plume() in scene.js): six towers, then what depends on age alone
 fn plumeAt(p: vec3f, pl: Plume, id: u32, foot: f32, level: i32) -> vec4f {
   let R = pl.a.w; let age = pl.b.x; let sd = pl.b.y;
-  let hr = altitude(p) - pl.c.x; let h = max(hr, 0.0); let lean = WIND * (0.5 * pl.b.w * age * windy(h)); let q3 = vec3f(p.x - pl.a.x - lean.x, h, p.z - pl.a.z - lean.y) / R;
+  let hr = altitude(p) - pl.c.x; // height over the ground there
+  let h = max(hr, 0.0); let lean = WIND * (0.5 * pl.b.w * age * windy(h)); let q3 = vec3f(p.x - pl.a.x - lean.x, h, p.z - pl.a.z - lean.y) / R;
   let k0 = towers[id * 8u + 6u]; let k1 = towers[id * 8u + 7u]; let out = k0.x; let up = k0.y; let gone = k0.z; let ended = k1.z;
   let rho = length(q3.xz);
   let lim = max(rho - pl.c.z / R, (hr - pl.c.y + pl.c.x) / R); if (lim > 0.3) { return vec4f(-lim * R, 0.0, 1.0, h / R); } // well outside its box
@@ -28,7 +29,7 @@ fn plumeAt(p: vec3f, pl: Plume, id: u32, foot: f32, level: i32) -> vec4f {
   let n = textureSampleLevel(tNoise, sRep, l * 0.17 + vec3f(sd, sd * 7.0, sd * 3.0), log2(max(foot / R * 0.17 * 128.0, 1.0)));
   var e = e0 + (n.x - 0.52) * 1.05 + (n.w - 0.5) * 0.7; var cav = 0.28 + 0.72 * smoothstep(0.20, 0.80, n.x);
   if (e < -0.40 && dc > 0.12) { return vec4f(max(e + 0.28, -dc) * R, 0.0, 1.0, h / R); }
-  if (level == 0) { return vec4f((e - 0.02 - ended - gone * (0.45 + 2.2 * (1.0 - smoothstep(0.25, 0.75, n.w * 0.6 + 0.2)))) * R, 0.0, 1.0, 0.0); }
+  if (level == 0) { return vec4f((e - 0.02 - ended - gone * (0.40 + 0.60 * smoothstep(0.0, 1.5, h / R)) * (0.45 + 2.2 * (1.0 - smoothstep(0.25, 0.75, n.w * 0.6 + 0.2)))) * R, 0.0, 1.0, 0.0); }
   let m = textureSampleLevel(tNoise, sRep, (l + (n.zwy - 0.5) * 0.25) * 0.56 + sd, log2(max(foot / R * 0.56 * 128.0, 1.0)));
   e += (m.x - 0.45) * 0.44; cav *= 0.38 + 0.62 * smoothstep(0.18, 0.78, m.x);
   if (level == 2 && foot < 0.10 * R) {
@@ -36,7 +37,7 @@ fn plumeAt(p: vec3f, pl: Plume, id: u32, foot: f32, level: i32) -> vec4f {
     e += (o.x - 0.45) * 0.15; cav *= 0.45 + 0.55 * smoothstep(0.18, 0.78, o.x);
   }
   e -= ended; // nothing is left when scene.js drops it at 44 s
-  e -= gone * (0.45 + 2.2 * (1.0 - smoothstep(0.25, 0.75, n.w * 0.6 + m.w * 0.4)));
+  e -= gone * (0.40 + 0.60 * smoothstep(0.0, 1.5, h / R)) * (0.45 + 2.2 * (1.0 - smoothstep(0.25, 0.75, n.w * 0.6 + m.w * 0.4)));
   // fire: a ball at first, then a column that stands in the dust and burns out; after that a glow deep in the creases
   let y = max(h / R, 0.0); let burst = k1.w; let rf = (1.0 - exp(-age / 0.10)) * (0.30 + 0.80 * exp(-y * 1.4) * (1.0 - exp(-age / 0.22))) * (1.0 + 0.4 * exp(-age / 2.0) + 0.7 * burst);
   let core = min(rf - rho + (n.x - 0.5) * 0.9 + (m.x - 0.5) * 0.55, (Hf - y) * 0.5 + (n.w - 0.5));
@@ -45,7 +46,7 @@ fn plumeAt(p: vec3f, pl: Plume, id: u32, foot: f32, level: i32) -> vec4f {
     let fq = vec3f(q3.x, hr / R - age * 1.15, q3.z); let c1 = textureSampleLevel(tNoise, sRep, fq * vec3f(0.30, 0.13, 0.30) + sd * 3.0, log2(max(foot / R * 0.30 * 128.0, 1.0))); let c2 = textureSampleLevel(tNoise, sRep, fq * vec3f(1.25, 0.55, 1.25) + sd, log2(max(foot / R * 1.25 * 128.0, 1.0)));
     let yh = y / max(Hf, 0.1); let live = pil * (1.0 - smoothstep(11.0, 18.0, age)); let wide = (0.46 + 0.75 * yh + 0.95 * exp(-y * 1.5)) * (1.0 - 0.95 * smoothstep(0.45, 1.20, yh)) * 0.78 * mix(0.35, 1.0, live);
     let co = min(wide - length(q3.xz + (c1.zw - 0.5) * 1.7 * smoothstep(0.0, 4.0, y)) + (c1.x - 0.5) * 0.65 + (c2.x - 0.5) * (0.65 + 0.7 * yh), (1.10 - yh) * 1.3 + (c1.w - 0.5) * 1.1 + (c2.w - 0.5) * 0.9) - (1.0 - live) * 0.7;
-    if (co > -0.1) { heat = max(heat, (0.30 * smoothstep(-0.04, 0.12, co) + 0.80 * smoothstep(0.10, 0.75, co + (c2.x - 0.5) * 0.5)) * (1.12 - 0.60 * yh * yh) * sqrt(live)); e = max(e, co); }
+    if (co > -0.1) { heat = max(heat, (0.30 * smoothstep(-0.04, 0.12, co) + 0.80 * smoothstep(0.10, 0.75, co + (c2.x - 0.5) * 0.5)) * (1.12 - 0.60 * yh * yh) * sqrt(live)); e = max(e, co); } else { e = max(e, co * 0.5); } // near it but outside: how far the flame is, or the march would leap over it
   }
   heat += (1.0 - cav) * (1.0 - cav) * exp(-y * 0.9) * exp(-age / 7.0) * 1.20 * smoothstep(2.4, 0.3, rho) + pil * (1.0 - smoothstep(10.0, 18.0, age)) * 0.50 * exp(-y * 0.45) * smoothstep(3.6, 0.9, rho) * (0.35 + 0.85 * cav);
   return vec4f(e * R, heat, cav, y);
