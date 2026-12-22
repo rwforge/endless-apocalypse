@@ -8,7 +8,7 @@ const S = {
   flown: 0, cx: 0, ch: 12, yaw: 0, pitch: 0, roll: 0, hfov: 75, tx: 0.7674, tc: 0, belt: 0,
   nL: 0, nM: 0, nH: 0, nC: 0, nP: 0,
   L: new Float32Array(MAXL * 8), M: new Float32Array(MAXM * 12), HA: new Float32Array(MAXH * 4), HB: new Float32Array(MAXH * 4),
-  C: new Float32Array(MAXC * 8), P: new Float32Array(MAXP * 12),
+  C: new Float32Array(MAXC * 8), P: new Float32Array(MAXP * 12), T: new Float32Array(MAXP * 32),
   key: new Float32Array(3), keyC: new Float32Array(3), moon: new Float32Array(3), moonR: 7.5 * DEG, moonC: new Float32Array(4),
   amb: new Float32Array(3), bou: new Float32Array(3), hazC: new Float32Array(3), haz: new Float32Array(4), sky: new Float32Array(3), glow: new Float32Array(4),
   cl: new Float32Array([15, 0.06, 0, 0.30]), lift: new Float32Array([0.0040, 0.0042, 0.0062]), exposure: 1, bloom: 0.10, veil: 0.05, lit: new Float32Array([1, 1, 1]), openA: new Float32Array(12), openB: new Float32Array(12), crack: 0, shock: new Float32Array(12), shA: new Float32Array(LSH * 4), shB: new Float32Array(LSH * 4), shC: new Float32Array(LSH * 4), push: 0, flash: 0, gap: 0,
@@ -44,9 +44,15 @@ function smoke(x, y, z, R, age, seed, dx, dy, dz, speed, left, bare) { // bare: 
 function plume(x, z, R, age, seed, h0, pil) {
   if (!inFrame(x, z, x, z, R * 7)) return;
   if (S.nP >= MAXP) { DROP[4]++; return; } const o = S.nP++ * 12, a = S.P; a[o] = x; a[o + 1] = yAt(h0, x, z); a[o + 2] = z; a[o + 3] = R; a[o + 4] = age; a[o + 5] = seed; a[o + 6] = mix(1.5 * R, min(6.5 + 7 * R, 26), pil); a[o + 7] = 0.75 + 0.5 * seed; a[o + 8] = h0; a[o + 11] = pil; // [7]: how much of the wind it takes
-  // the box the march looks in, from the same towers plume.wgsl builds: highest point over the sea, reach along the ground
-  const quick = 1 + 0.9 * pil, out = 1 - exp(-age * quick / 9), up = (1 - exp(-age * quick / 7)) * (1 + age * 0.010); let top = 0;
-  for (let i = 0; i < 6; i++) { const s1 = mod(seed * 13.7 + i * 0.381, 1), s2 = mod(seed * 7.3 + i * 0.617, 1); top = max(top, (0.9 + 1.7 * s2 * s2) * (1.25 - 0.55 * s1) * up + 1.18 * (0.34 + (0.46 + 0.50 * s2) * out)); }
+  // six towers of rolling dust, unequal, with gaps between them, and all else that depends on age alone: dust.wgsl reads it from here
+  const w = (S.nP - 1) * 32, T = S.T, quick = 1 + 0.9 * pil, out = 1 - exp(-age * quick / 9), up = (1 - exp(-age * quick / 7)) * (1 + age * 0.010); let top = 0;
+  for (let i = 0; i < 6; i++) {
+    const s1 = mod(seed * 13.7 + i * 0.381, 1), s2 = mod(seed * 7.3 + i * 0.617, 1), an = i * 2.4 + seed * 6.28, far = 0.25 + (0.45 + 2 * s1) * out, tall = (0.9 + 1.7 * s2 * s2) * (1.25 - 0.55 * s1) * up, r = 0.34 + (0.46 + 0.50 * s2) * out;
+    T[w + i * 4] = cos(an) * far; T[w + i * 4 + 1] = tall; T[w + i * 4 + 2] = sin(an) * far; T[w + i * 4 + 3] = r; top = max(top, tall + 1.18 * r);
+  }
+  T[w + 24] = out; T[w + 25] = up; T[w + 26] = smooth(18, 40, age); T[w + 27] = 0.8 + 3.6 * (1 - exp(-age / 11));
+  T[w + 28] = a[o + 6] / R * (1 - exp(-age / 1.6)) * mix(exp(-age / 4.2), 1 - 0.86 * smooth(5, 12.5, age), pil); T[w + 29] = 1.2 * exp(-age / 0.22); T[w + 30] = 3.2 * smooth(30, 43.5, age); T[w + 31] = exp(-age / 0.9);
+  // the box the march looks in: highest point over the sea, reach along the ground
   top = max((top + 1.15) * R, a[o + 6] * 1.32 + 0.5 * R); a[o + 9] = h0 + top; a[o + 10] = R * (2.4 + 3.9 * out) + a[o + 7] * 0.0082 * age * top / (1 + top / 12); }
 
 // the land tile lies at a slant in the live scene, so every lap crosses new ground; straight in the loop

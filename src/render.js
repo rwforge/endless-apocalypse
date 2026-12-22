@@ -10,7 +10,7 @@ const set4 = (n, x, y, z, w) => { const o = UO[n]; UD[o] = x; UD[o + 1] = y; UD[
 const copy = (n, a, w) => { const o = UO[n]; UD[o] = a[0]; UD[o + 1] = a[1]; UD[o + 2] = a[2]; UD[o + 3] = w === undefined ? (a.length > 3 ? a[3] : 0) : w; };
 // noise tiles: [period km in the loop, period km live, drift upwards in periods a cycle]. In the loop every period divides one lap.
 const TILES = { n0: [96, 97.7, 0], n1: [48, 71.3, 0], n2: [16, 17.3, 0], n3: [4, 4.27, 0], n4: [96 / 104, 0.913, 0] };
-let tier, tierName, canvas, ctx, FMT, ubo, lbo, mbo, cbo, pbo, dbo, dib, W = 0, H = 0, CW = 0, CH = 0, frameNo = 0, histReset = true, lastFlown = 0;
+let tier, tierName, canvas, ctx, FMT, ubo, lbo, mbo, cbo, pbo, tbo, dbo, dib, W = 0, H = 0, CW = 0, CH = 0, frameNo = 0, histReset = true, lastFlown = 0;
 const P = {}, HDR = 'rgba16float';
 const GJ = [[0, -0.167], [-0.25, 0.167], [0.25, -0.389], [-0.375, -0.056], [0.125, 0.278], [-0.125, -0.278], [0.375, 0.056], [-0.438, 0.389]]; // Halton
 const JIT = [[-0.25, -0.25], [0.25, 0.25], [0.25, -0.25], [-0.25, 0.25]];
@@ -31,6 +31,7 @@ async function initDevice() {
   G.mets = mbo = device.createBuffer({ size: S.M.byteLength, usage: BU.STORAGE | BU.COPY_DST });
   G.craters = cbo = device.createBuffer({ size: S.C.byteLength, usage: BU.STORAGE | BU.COPY_DST });
   G.plumes = pbo = device.createBuffer({ size: S.P.byteLength, usage: BU.STORAGE | BU.COPY_DST });
+  G.towers = tbo = device.createBuffer({ size: S.T.byteLength, usage: BU.STORAGE | BU.COPY_DST });
   G.drg = dbo = device.createBuffer({ size: DG.byteLength, usage: BU.STORAGE | BU.COPY_DST });
   dragonPose(0, 0, 0, 0, 0); { const ix = new Uint16Array(dragonI.length + (dragonI.length & 1)); ix.set(dragonI); dib = device.createBuffer({ size: ix.byteLength, usage: BU.INDEX | BU.COPY_DST }); queue.writeBuffer(dib, 0, ix); }
   G.sCl = device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' });
@@ -55,7 +56,7 @@ async function buildPasses() {
   P.gtaa = makePass({ name: 'gtaa', compute: true, binds: { tGround: T2, tDist: T2U, tHist: T2, oOut: O2 }, code: V.gtaa });
   P.haze = makePass({ name: 'haze', compute: true, binds: { tNoise: T3, ...VOL, oHaze: O3 }, code: V.haze });
   P.ground = makePass({ name: 'ground', topology: 'triangle-strip', binds: { tLand: T2, tMat: T2, tRock: T2, tScar: T2, tNoise: T3, tWx: T2, tHaze: T3, lights: 'storage:array<Light>', tA0: T3 }, code: V.scarmap + V.glow + V.ground, targets: [{ format: HDR }, { format: 'r32float' }], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } });
-  P.cloud = makePass({ name: 'cloud', compute: true, consts: K, binds: { tNoise: T3, tWx: T2, tBlue: T2, tDist: T2U, ...VOL, tHaze: T3, plumes: 'storage:array<Plume>', oCloud: O2, oCDist: O2 }, code: 'const LT = array<f32, 3>(0.03, 0.12, 0.40);\nconst LF = array<f32, 3>(0.0, 0.06, 0.10);\n' + V.field + V.plume + V.cloud });
+  P.cloud = makePass({ name: 'cloud', compute: true, consts: K, binds: { tNoise: T3, tWx: T2, tBlue: T2, tDist: T2U, ...VOL, tHaze: T3, plumes: 'storage:array<Plume>', towers: 'storage:array<vec4f>', oCloud: O2, oCDist: O2 }, code: 'const LT = array<f32, 3>(0.03, 0.12, 0.40);\nconst LF = array<f32, 3>(0.0, 0.06, 0.10);\n' + V.field + V.plume + V.dust + V.cloud });
   P.resolve = makePass({ name: 'resolve', compute: true, binds: { tCloud: T2, tCDist: T2, tDist: T2U, tHist: T2, oHist: O2 }, code: V.resolve });
   P.compose = makePass({ name: 'compose', binds: { tNoise: T3, tCl: T2, tCDist: T2, tLandC: T2, tDist: T2U, tHaze: T3, tDrag: T2 }, code: F + V.moon + V.sky + V.compose, targets: [{ format: HDR }] });
   P.meteor = makePass({ name: 'meteor', topology: 'triangle-strip', binds: { mets: 'storage:array<Met>', tNoise: T3, tCl: T2, tCDist: T2, tDist: T2U, tHaze: T3 }, code: V.meteor, targets: [{ format: HDR, blend: { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] });
@@ -140,7 +141,7 @@ function uniforms(t) {
   set4('drag', D.on, S.gap, 0, 0); if (D.on) queue.writeBuffer(dbo, 0, DG);
   UD.set(S.HA, UO.holeA); UD.set(S.HB, UO.holeB);
   queue.writeBuffer(ubo, 0, UD); if (S.nL) queue.writeBuffer(lbo, 0, S.L, 0, S.nL * 8); if (S.nM) queue.writeBuffer(mbo, 0, S.M, 0, S.nM * 12);
-  if (S.nC) queue.writeBuffer(cbo, 0, S.C, 0, S.nC * 8); if (S.nP) queue.writeBuffer(pbo, 0, S.P, 0, S.nP * 12);
+  if (S.nC) queue.writeBuffer(cbo, 0, S.C, 0, S.nC * 8); if (S.nP) { queue.writeBuffer(pbo, 0, S.P, 0, S.nP * 12); queue.writeBuffer(tbo, 0, S.T, 0, S.nP * 32); }
 }
 const TNAMES = ['light', 'haze', 'ground', 'cloud', 'resolve', 'compose', 'bloom', 'post', 'gtaa'];
 const tsw = (i) => timing && hasTS ? { querySet: qset, beginningOfPassWriteIndex: i * 2, endOfPassWriteIndex: i * 2 + 1 } : undefined;

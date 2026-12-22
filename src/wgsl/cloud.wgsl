@@ -37,12 +37,14 @@ fn gather(ro: vec3f, rd: vec3f, tEnd: f32) {
   }
 }
 struct Near { v: vec4f, i: i32, c: f32 }
+var<private> pnext: f32; // where along the ray the next plume may begin
 fn plumesAt(p: vec3f, t: f32, foot: f32) -> Near {
-  var r: Near; r.v = vec4f(-1e3, 0.0, 1.0, 0.0); r.i = -1;
+  var r: Near; r.v = vec4f(-1e3, 0.0, 1.0, 0.0); r.i = -1; pnext = 1e6;
   for (var j = 0; j < pn; j++) {
     if (t > p1[j]) { continue; }
-    if (t < p0[j]) { r.v.x = max(r.v.x, t - p0[j] - 0.01); continue; }
-    var v: vec4f; var c = 0.0; if (plumes[pid[j]].b.z < 0.0) { v = trailAt(p, plumes[pid[j]], foot); c = cloudy; } else { v = plumeAt(p, plumes[pid[j]], foot, 2); } if (v.x > r.v.x) { r.v = v; r.i = j; r.c = c; }
+    if (t < p0[j]) { pnext = min(pnext, p0[j]); continue; }
+    var v: vec4f; var c = 0.0; if (plumes[pid[j]].b.z < 0.0) { v = trailAt(p, plumes[pid[j]], foot); c = cloudy; } else { v = plumeAt(p, plumes[pid[j]], pid[j], foot, 2); } if (v.x < 0.0) { p0[j] = t - v.x * 0.80; pnext = min(pnext, p0[j]); } // nothing of it before that: it need not be asked again until then
+    if (v.x > r.v.x) { r.v = v; r.i = j; r.c = c; }
   }
   return r;
 }
@@ -54,23 +56,24 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let rd = rayDir(uv); let ro = camPos();
   let gp = vec2i(clamp(uv * u.res.xy, vec2f(0.0), u.res.xy - 1.0));
   let gd = textureLoad(tDist, gp, 0).x;
-  var tEnd = select(400.0, min(gd, 400.0), gd > 0.0);
+  let tBase = toShell(ro, rd, BASE); // under the clouds there is nothing of them: the ray goes straight to where the layer begins
+  var tEnd = min(select(400.0, min(gd, 400.0), gd > 0.0), max(toShell(ro, rd, CROWN), 1.0)); // and nothing above it
   let bn = textureLoad(tBlue, vec2i(id.xy) & vec2i(63), 0).xy; let rnd = fract(bn.x + bn.y / 256.0 + u.jit.z);
   var T = 1.0; var L = vec3f(0.0); var ds = 0.0; var ws = 0.0;
   gather(ro, rd, tEnd);
   var t = 0.6 + rnd * 0.25; var pe = -1.0; var pt = 0.0; var fine = 1.0;
   for (var i = 0; i < CLOUD_STEPS; i++) {
     if (t >= tEnd || T < 0.02) { break; }
-    let p = ro + rd * t;
-    let w = wxAt(p);
+    let p = ro + rd * t; let under = t < tBase;
+    var w: Wx; if (!under) { w = wxAt(p); }
     let fi = f32(i); let left = f32(CLOUD_STEPS) - fi;
     // steps grow with distance; from a third of the way on they also grow enough to reach the end with the steps that are left
     let need = t * max(log(min(tEnd, 330.0) / t), 0.0) / left * 1.35 * smoothstep(0.25, 0.60, fi / f32(CLOUD_STEPS));
     let st0 = max(max(0.035, t * STEP_K) * (1.0 + 0.004 * fi), need);
     let foot = max(t * u.jit.w, st0 * 0.10);
-    let fe = fieldFine(p, w, foot); let wide = max(st0 - 0.12, 0.0) * 0.25; var e = fe.x + wide * fe.z; // far off, edges are widened to the step so thin cloud is never skipped
-    var pl: Near; pl.i = -1; if (pn > 0) { pl = plumesAt(p, t, foot); if (pl.v.x > e) { e = pl.v.x; } else { pl.i = -1; } }
-    if (e <= 0.0) { pe = e; pt = t; fine = 0.3; t += max(st0 * 0.62, -e * 0.85) * (0.80 + 0.40 * fract(rnd + fi * 0.618034)); continue; }
+    var fe = vec4f((t - tBase) / 0.85, 0.0, 0.0, 1.0); if (!under) { fe = fieldFine(p, w, foot); } let wide = max(st0 - 0.12, 0.0) * 0.25; var e = fe.x + wide * fe.z; // far off, edges are widened to the step so thin cloud is never skipped
+    var pl: Near; pl.i = -1; pnext = 1e6; if (pn > 0) { pl = plumesAt(p, t, foot); if (pl.v.x > e) { e = pl.v.x; } else { pl.i = -1; } }
+    if (e <= 0.0) { pe = e; pt = t; fine = 0.3; let jit = 0.80 + 0.40 * fract(rnd + fi * 0.618034); let toNext = max(pnext - t, st0 * 0.40 * jit) + 0.002; t += min(select(max(st0 * 0.62, -e * 0.85) * jit, tBase - t + 0.002 + 0.3 * st0 * rnd, under), toNext); continue; }
     if (pe < 0.0) { // just went in: go back to the surface, so every ray starts its light at the same depth
       t = mix(pt, t, sat(pe / (pe - e))) + st0 * 0.12 * rnd; pe = 1.0; continue;
     }
@@ -78,7 +81,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let soft = max(u.cl.y * (1.0 + 9.0 * fe.y), st0 * 0.8); let sl = max(soft, 0.05);
     if (pl.i >= 0) {
       // dust: thick, brown, lit by the volume from outside and by its own fire from within
-      let P = plumes[pid[pl.i]]; let R = P.a.w; let sp = max(st, select(0.075, 0.03, P.b.z < 0.0) * R); let heat = pl.v.y; let trail = P.b.z < 0.0; let thin = select(mix(1.0, 0.50, smoothstep(12.0, 40.0, P.b.x)), max(mix(0.80, 0.15, smoothstep(0.5, 13.0, pl.v.w)), 0.46 * pl.c), trail);
+      let P = plumes[pid[pl.i]]; let R = P.a.w; let sp = max(st, select(0.075 * R, R * (0.012 + 0.0095 * min(pl.v.w, 9.0)), P.b.z < 0.0)); let heat = pl.v.y; let trail = P.b.z < 0.0; let thin = select(mix(1.0, 0.50, smoothstep(12.0, 40.0, P.b.x)), max(mix(0.80, 0.15, smoothstep(0.5, 13.0, pl.v.w)), 0.46 * pl.c), trail);
       let ex = u.cl.x * 0.75 * smoothstep(0.0, max(select(mix(0.10, 0.34, smoothstep(14.0, 36.0, P.b.x)), mix(0.28, 0.95, pl.c), trail) * R, st0 * 0.7), e) * (0.015 + 0.985 * thin * thin) * min(1.0, 0.7 / st0);
       let a = 1.0 - exp(-ex * sp);
       if (a > 0.002) {
@@ -88,8 +91,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         if (trail) { ta = max(trailAt(p + da * R * 0.15, P, 0.05).x, 0.0) * 14.0 / R; tb = max(trailAt(p + db * R * 0.15, P, 0.05).x, 0.0) * 14.0 / R; }
         else if (T > 0.12) { // the first sample sees the lobes next to it, the second only the mass
           let lv = select(0, 1, T > 0.55);
-          ta = max(plumeAt(p + da * k * 0.5, P, 0.2 * R, lv).x, 0.0) * 9.0 / R + max(plumeAt(p + da * k * 1.6, P, 0.3 * R, 0).x, 0.0) * 6.0 / R + (max(plumeAt(p + da * k * 3.4, P, R, -1).x, 0.0) + max(plumeAt(p + da * k * 6.2, P, R, -1).x, 0.0)) * 4.5 / R; // the last two: is its own mass in the way?
-          tb = max(plumeAt(p + db * k * 0.5, P, 0.2 * R, lv).x, 0.0) * 9.0 / R + max(plumeAt(p + db * k * 1.6, P, 0.3 * R, 0).x, 0.0) * 6.0 / R + max(plumeAt(p + db * k * 3.6, P, R, -1).x, 0.0) * 7.0 / R; }
+          ta = max(plumeAt(p + da * k * 0.5, P, pid[pl.i], 0.2 * R, lv).x, 0.0) * 9.0 / R + max(plumeAt(p + da * k * 1.6, P, pid[pl.i], 0.3 * R, 0).x, 0.0) * 6.0 / R + (max(plumeAt(p + da * k * 3.4, P, pid[pl.i], R, -1).x, 0.0) + max(plumeAt(p + da * k * 6.2, P, pid[pl.i], R, -1).x, 0.0)) * 4.5 / R; // the last two: is its own mass in the way?
+          tb = max(plumeAt(p + db * k * 0.5, P, pid[pl.i], 0.2 * R, lv).x, 0.0) * 9.0 / R + max(plumeAt(p + db * k * 1.6, P, pid[pl.i], 0.3 * R, 0).x, 0.0) * 6.0 / R + max(plumeAt(p + db * k * 3.6, P, pid[pl.i], R, -1).x, 0.0) * 7.0 / R; }
         let cav = 0.03 + 1.30 * pl.v.z * pl.v.z * pl.v.z; let dust = select(mix(vec3f(0.56, 0.38, 0.28), vec3f(0.24, 0.19, 0.18), smoothstep(8.0, 34.0, P.b.x)), mix(vec3f(0.15, 0.125, 0.13), vec3f(0.47, 0.42, 0.44), pl.c), trail);
         var S = dust * (mix(litDust(a0, a1, ta, rd, cav), lit(a0, a1, ta * 0.4, rd, 0.6, 0.35 + 0.65 * cav), pl.c) + mix(litDust(b0, b1, tb, rd, cav * 0.75), lit(b0, b1, tb * 0.4, rd, 0.6, 0.35 + 0.65 * cav), pl.c) + (u.amb.rgb + u.bou.rgb) * cav * exp(-1.5 * max(e / R, 0.0)));
         S += fireColour(heat * 0.95) * heat * heat * 26.0 + fireColour(0.1) * heat * 0.9;
@@ -109,16 +112,16 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
       let la = dot(a0.rgb, LUM); let lb = dot(b0.rgb, LUM);
       if (la > 2e-5) {
         let da = a1.xyz / max(length(a1.xyz), 1e-3); var tau = 0.0; var s0 = 0.0;
-        for (var j = 0; j < 3; j++) { let s1 = LT[j] * k; tau += extF(fieldFine(p + da * (s0 + s1) * 0.5, w, select(max(f2, LF[j]), 0.4, T < 0.3)).x, sl) * (s1 - s0); s0 = s1; }
+        for (var j = 0; j < 3; j++) { let s1 = LT[j] * k; tau += extF(fieldBy(p + da * (s0 + s1) * 0.5, w, select(max(f2, LF[j]), 0.4, T < 0.3)).x, sl) * (s1 - s0); s0 = s1; }
         S += lit(a0, a1, tau, rd, 0.70, cav);
       }
       if (lb > 2e-5) {
         let db = b1.xyz / max(length(b1.xyz), 1e-3); var tau = 0.0; var s0 = 0.0;
-        for (var j = 0; j < 3; j++) { let s1 = LT[j] * k; tau += extF(fieldFine(p + db * (s0 + s1) * 0.5, w, select(max(f2, LF[j]), 0.4, T < 0.3)).x, sl) * (s1 - s0); s0 = s1; }
+        for (var j = 0; j < 3; j++) { let s1 = LT[j] * k; tau += extF(fieldBy(p + db * (s0 + s1) * 0.5, w, select(max(f2, LF[j]), 0.4, T < 0.3)).x, sl) * (s1 - s0); s0 = s1; }
         S += lit(b0, b1, tau, rd, 0.62, cav);
       }
-      let eu = fieldFine(p + up * 0.45 * k, w, 0.4).x;
-      let ed = fieldFine(p - up * 0.40 * k, w, 0.4).x;
+      let eu = fieldBy(p + up * 0.45 * k, w, 0.4).x;
+      let ed = fieldBy(p - up * 0.40 * k, w, 0.4).x;
       let ao = 0.15 + 0.85 * exp(-2.2 * max(fe.x, 0.0));
       S += (u.amb.rgb * exp(-2.4 * max(eu, 0.0)) + u.bou.rgb * exp(-3.2 * max(ed, 0.0))) * ao * cav * 1.25;
       // cold light leaking down where the sheet is thin; under its thick parts it stays black
