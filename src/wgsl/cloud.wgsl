@@ -6,6 +6,11 @@ fn lit(m: vec4f, v: vec4f, tau: f32, rd: vec3f, g: f32, cav: f32) -> vec3f {
   let ph = 0.62 * hg(c, g) + 0.38 * hg(c, -0.18);
   return m.rgb * (m.w * ph * exp(-tau) * 0.95 * mix(1.0, cav, 0.45) + (0.90 * exp(-0.34 * tau) + 0.25 * exp(-0.07 * tau)) * cav);
 }
+// the same by the light of a fire, most often from within or from one side: less of it strays round to the dark side
+fn litFire(m: vec4f, v: vec4f, tau: f32, rd: vec3f, cav: f32) -> vec3f {
+  let c = dot(rd, v.xyz); let ph = 0.62 * hg(c, 0.5) + 0.38 * hg(c, -0.18);
+  return m.rgb * (m.w * ph * exp(-tau) * 2.1 * mix(1.0, cav, 0.45) + (0.27 * exp(-0.85 * tau) + 0.034 * exp(-0.08 * tau)) * cav);
+}
 // dust is denser than cloud: what faces the light burns, what turns away goes dark
 fn litDust(m: vec4f, v: vec4f, tau: f32, rd: vec3f, cav: f32) -> vec3f {
   let c = dot(rd, v.xyz); let ph = 0.62 * hg(c, 0.5) + 0.38 * hg(c, -0.18);
@@ -70,7 +75,8 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_inde
   let gp = vec2i(clamp(uv * u.res.xy, vec2f(0.0), u.res.xy - 1.0));
   let gd = textureLoad(tDist, gp, 0).x;
   let tBase = toShell(ro, rd, BASE); // under the clouds there is nothing of them: the ray goes straight to where the layer begins
-  var tEnd = min(select(400.0, min(gd, 400.0), gd > 0.0), max(toShell(ro, rd, CROWN), 1.0)); // and nothing above it
+  let tFull = select(400.0, min(gd, 400.0), gd > 0.0); // resolve.wgsl and compose.wgsl go by this one
+  var tEnd = min(tFull, max(toShell(ro, rd, CROWN), 1.0)); // and nothing above it
   let bn = textureLoad(tBlue, vec2i(id.xy) & vec2i(63), 0).xy; let rnd = fract(bn.x + bn.y / 256.0 + u.jit.z);
   var T = 1.0; var L = vec3f(0.0); var ds = 0.0; var ws = 0.0;
   gather(ro, rd, tEnd);
@@ -107,7 +113,7 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_inde
           ta = max(plumeAt(p + da * k * 0.5, P, pid[pl.i], 0.2 * R, lv).x, 0.0) * 9.0 / R + max(plumeAt(p + da * k * 1.6, P, pid[pl.i], 0.3 * R, 0).x, 0.0) * 6.0 / R + (max(plumeAt(p + da * k * 3.4, P, pid[pl.i], R, -1).x, 0.0) + max(plumeAt(p + da * k * 6.2, P, pid[pl.i], R, -1).x, 0.0)) * 4.5 / R; // the last two: is its own mass in the way?
           tb = max(plumeAt(p + db * k * 0.5, P, pid[pl.i], 0.2 * R, lv).x, 0.0) * 9.0 / R + max(plumeAt(p + db * k * 1.6, P, pid[pl.i], 0.3 * R, 0).x, 0.0) * 6.0 / R + max(plumeAt(p + db * k * 3.6, P, pid[pl.i], R, -1).x, 0.0) * 7.0 / R; }
         let cav = 0.03 + 1.30 * pl.v.z * pl.v.z * pl.v.z; let dust = select(mix(vec3f(0.56, 0.38, 0.28), vec3f(0.24, 0.19, 0.18), smoothstep(8.0, 34.0, P.b.x)), mix(vec3f(0.15, 0.125, 0.13), vec3f(0.47, 0.42, 0.44), pl.c), trail);
-        var S = dust * (mix(litDust(a0, a1, ta, rd, cav), lit(a0, a1, ta * 0.4, rd, 0.6, 0.35 + 0.65 * cav), pl.c) + mix(litDust(b0, b1, tb, rd, cav * 0.75), lit(b0, b1, tb * 0.4, rd, 0.6, 0.35 + 0.65 * cav), pl.c) + (u.amb.rgb + u.bou.rgb) * cav * exp(-1.5 * max(e / R, 0.0)));
+        var S = dust * (mix(litDust(a0, a1, ta, rd, cav), lit(a0, a1, ta * 0.4, rd, 0.6, 0.35 + 0.65 * cav), pl.c) + mix(litFire(b0, b1, tb, rd, cav * 0.85), lit(b0, b1, tb * 0.4, rd, 0.6, 0.35 + 0.65 * cav), pl.c) + (u.amb.rgb + u.bou.rgb) * cav * exp(-1.5 * max(e / R, 0.0)));
         S += fireColour(heat * 0.95) * heat * heat * 26.0 + fireColour(0.1) * heat * 0.9;
         let hz = textureSampleLevel(tHaze, sCl, q, 0.0);
         L += T * a * (S * hz.a + hz.rgb); ds += T * a * t; ws += T * a; T *= 1.0 - a;
@@ -147,5 +153,5 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_inde
   if (T < 0.045) { L /= 1.0 - T; T = 0.0; }
   if (!(dot(L, L) < 1e8)) { L = vec3f(0.0); }
   textureStore(oCloud, id.xy, vec4f(L, T));
-  textureStore(oCDist, id.xy, vec4f(select(tEnd, ds / max(ws, 1e-4), ws > 0.01), tEnd, 0.0, 0.0));
+  textureStore(oCDist, id.xy, vec4f(select(tFull, ds / max(ws, 1e-4), ws > 0.01), tFull, 0.0, 0.0));
 }

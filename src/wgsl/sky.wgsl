@@ -18,18 +18,19 @@ fn crust(k: vec2f) -> Crust { // the shell's surface at a place on the disc; a s
   let open_ = smoothstep(0.05, 0.50, crack); let relief = mix(1.0, clamp(0.55 + 3.2 * (b.w - b2.w) + 2.2 * (d.x - d2.x), 0.05, 1.9), mix(0.28, 1.0, open_)); let seas = smoothstep(0.34, 0.66, a.w * 0.7 + b.w * 0.3);
   let rock = mix(0.16, 1.0, seas) * (0.50 + mix(0.35, 0.9, open_) * b.x) * relief;
   let pulse = 0.72 + 0.28 * sin(u.tim.w * 0.6 + a.z * 11.0);
-  let em = textureSampleLevel(tNoise, sRep, s * 21.0 + d.zwz * 0.10, 0.0); let em2 = textureSampleLevel(tNoise, sRep, s * 29.0 + 0.37, 0.0); let drift = smoothstep(0.42, 0.72, a.z * 0.55 + b.z * 0.45);
-  let ember = (pow(smoothstep(0.70, 0.98, em.x), 2.2) * 0.8 + pow(smoothstep(0.60, 0.95, em2.w), 2.5) * smoothstep(0.52, 0.75, em.z)) * drift * drift * pulse;
+  let drift = smoothstep(0.40, 0.70, a.z * 0.5 + b.z * 0.5); var ember = 0.0; // glitter: points a pixel or two wide, thick in some drifts and gone elsewhere
+  if (open_ < 1.0 && drift > 0.0) { for (var i = 0; i < 2; i++) { let gs = select(46.0, 85.0, i == 1); let gp = k * gs + f32(i) * 7.3; let gc = floor(gp); let g1 = hash21(gc + 5.0); let g2 = hash21(gc + 41.0); let gd = fract(gp) - 0.5 - 0.80 * (vec2f(hash21(gc + 13.0), hash21(gc + 71.0)) - 0.5);
+    ember += step(1.0 - 0.75 * drift, g1) * exp(-dot(gd, gd) * mix(55.0, 130.0, g2)) * (0.25 + 3.2 * g2 * g2 * g2) * (0.6 + 0.4 * sin(u.tim.w * (0.8 + g1) + g2 * 40.0)); } }
   // the shell breaks into plates that shrink over the fire inside; where it is weakest they are gone first
   let w1 = vor(n * 3.4 + (b.xyz - 0.5) * 0.55 + (d.xyz - 0.5) * 0.22); let w2 = vor(n * 9.0 + 5.0 + (d.xyz - 0.5) * 0.6);
   let weak = sat(crack * 1.55 - 0.55 * w1.y); let wide = weak * (0.05 + 0.25 * weak * smoothstep(0.32, 0.72, a.w));
   let edge = w1.x + (d.x - 0.5) * 0.10; let gap = smoothstep(wide, wide * 0.6 - 0.004, edge) * step(0.01, weak); let chip = smoothstep(0.05 * weak + 0.015, 0.0, w2.x) * smoothstep(0.35, 0.9, weak);
   let vein = smoothstep(0.055, 0.0, w1.x + (d.x - 0.5) * 0.05) * smoothstep(0.46, 0.70, a.w * 0.5 + b.z * 0.5) * pulse * (1.0 - open_); // the first hairlines, along the plates that will part
   let fire = max(gap, chip * 0.6); let tone = 0.45 + 0.8 * w1.y; let warm_ = smoothstep(wide + 0.16, wide, edge) * weak;
-  let limb = pow(1.0 - z, 6.0) * (0.55 + 0.9 * sat(dot(k / max(m, 1e-3), normalize(vec2f(0.55, -0.80))) * 0.8 + 0.35));
+  let limb = (pow(1.0 - z, 13.0) + 0.10 * pow(1.0 - z, 4.0)) * (0.55 + 0.9 * sat(dot(k / max(m, 1e-3), normalize(vec2f(0.55, -0.80))) * 0.8 + 0.35));
   let seethe = 0.16 + 1.25 * d.x * d.x * (0.3 + b.x); // the fire inside is not even
-  var o = mix(vec3f(0.66, 0.062, 0.020), vec3f(0.62, 0.090, 0.030), open_) * rock * mix(1.0, 1.7 * tone, crack) + vec3f(1.0, 0.105, 0.026) * 0.065 * (1.0 - open_) * (0.6 + 0.8 * a.x) + vec3f(1.0, 0.30, 0.08) * (vein * 1.3 + ember * mix(1.25, 0.35, open_) + limb * mix(9.0, 5.0, crack)) + vec3f(1.0, 0.16, 0.03) * warm_ * 0.9;
-  o = mix(o, vec3f(1.0, 0.24 + 0.12 * d.x, 0.038 + 0.04 * d.x) * (0.9 + 4.2 * crack) * seethe, fire);
+  var o = mix(vec3f(0.66, 0.062, 0.020), vec3f(0.62, 0.090, 0.030), open_) * rock * mix(1.0, 1.7 * tone, crack) + vec3f(1.0, 0.105, 0.026) * 0.065 * (1.0 - open_) * (0.6 + 0.8 * a.x) + vec3f(1.0, 0.30, 0.08) * (vein * 1.3 + ember * 1.5 * (1.0 - open_) + limb * mix(9.0, 4.2, crack)) + vec3f(1.0, 0.16, 0.03) * warm_ * 0.9;
+  o = mix(o, vec3f(1.0, 0.24 + 0.12 * d.x, 0.038 + 0.04 * d.x) * (0.9 + 4.2 * crack) * max(seethe, 0.75 * (1.0 - open_)), fire);
   return Crust(o, b, d);
 }
 fn moonDisc(rd: vec3f) -> vec4f { // rgb, coverage
@@ -51,11 +52,11 @@ fn moonDisc(rd: vec3f) -> vec4f { // rgb, coverage
       let m3 = textureSampleLevel(tNoise, sRep, vec3f(k * vec2f(3.6, 2.4) + (m2.zw - 0.5) * 0.35 + vec2f(0.0, -t_ * 0.0180), 0.21), 0.0);
       let ep0 = vec2f(k.x, k.y - t_ * 0.022) * 26.0; let ec = floor(ep0); let eh = hash21(ec + 3.0); let ep = fract(ep0) - 0.5 - 0.6 * (vec2f(hash21(ec + 11.0), hash21(ec + 29.0)) - 0.5);
       let smoke = pow(smoothstep(0.22, 0.80, m1.x * 0.45 + m2.w * 0.55), 1.6) * (0.25 + 1.7 * m3.x * m3.x);
-      var ins = mix(vec3f(1.0, 0.070, 0.007), vec3f(1.0, 0.135, 0.015), sat(lamp * 0.8)) * (0.10 + 0.95 * smoke) * exp(-dot(k, k) * 0.35) * (0.30 + 4.2 * lamp * lamp) + vec3f(1.0, 0.24, 0.035) * step(0.80, eh) * exp(-dot(ep, ep) * 130.0) * 0.9;
-      let fresh = select(0.16 * A.w, 1.7 * exp(-B.z * 5.5) + 0.5 * exp(-B.z * 1.8), B.z > 0.0); ins += vec3f(1.0, 0.09 + 0.30 * min(fresh, 1.3), 0.008 + 0.10 * min(fresh, 1.3)) * 9.0 * fresh * fresh * (0.35 + m3.x); // the burst through a new hole
+      var ins = mix(vec3f(1.0, 0.070, 0.007), vec3f(1.0, 0.135, 0.015), sat(lamp * 0.8)) * (0.07 + 1.05 * smoke) * exp(-dot(k, k) * 0.35) * (0.34 + 0.22 * sin(t_ * 1.3) + 4.2 * lamp * lamp) * (0.35 + 0.65 * smoothstep(0.0, 0.10, in_)) + vec3f(1.0, 0.24, 0.035) * step(0.80, eh) * exp(-dot(ep, ep) * 130.0) * 0.9;
+      let fresh = select(0.16 * A.w, 1.7 * exp(-B.z * 5.5) + 0.38 * exp(-B.z * 2.6), B.z > 0.0); ins += vec3f(1.0, 0.09 + 0.30 * min(fresh, 1.3), 0.008 + 0.10 * min(fresh, 1.3)) * 9.0 * fresh * fresh * (0.35 + m3.x); // the burst through a new hole
       let h = held(k, 0.009 + 0.008 * m1.z, 12); let lost = 0.02 + 0.12 * smoothstep(0.45, 0.80, m1.x); ins = ins * (1.0 - h.a * (1.0 - lost)) + h.rgb * (1.0 - lost) * (1.0 + 1.5 * lamp);
       // the shell is thick: its broken side shows on the upper left, lit by what is inside; the edge is hot
-      let wall = 1.0 - openAt(plate(rough(k + vec2f(-0.020, 0.026)))); ins = mix(ins, vec3f(0.10, 0.018, 0.009) * (0.25 + 1.1 * d.x) * (0.35 + 2.0 * lamp) + vec3f(1.0, 0.22, 0.034) * 0.35 * exp(-in_ * 90.0), wall * 0.92); ins += vec3f(1.0, 0.24, 0.036) * 1.5 * exp(-in_ * 260.0);
+      let wall = 1.0 - openAt(plate(rough(k + vec2f(-0.030, 0.040)))); let layer = 0.55 + 0.9 * smoothstep(0.35, 0.65, d.z) + 0.5 * smoothstep(0.006, 0.0, abs(fract(in_ * 38.0 + d.x) - 0.5) * 0.05); ins = mix(ins, vec3f(0.17, 0.028, 0.012) * layer * (0.30 + 0.9 * d.x) * (0.55 + 0.25 * sin(t_ * 1.3) + 2.2 * lamp) * (0.35 + 9.0 * min(in_, 0.10)) + vec3f(1.0, 0.22, 0.034) * 0.35 * exp(-in_ * 90.0), wall * 0.92); ins += vec3f(1.0, 0.24, 0.036) * 1.5 * exp(-in_ * 260.0);
       // a thin haze hangs in the opening and creeps out over its rim
       let mist = smoothstep(0.38, 0.72, m2.z * 0.45 + m3.w * 0.55); ins = mix(ins, vec3f(1.0, 0.165, 0.045) * (0.030 + 0.20 * lamp * lamp) * (0.6 + 0.8 * m2.x), (0.08 + 0.46 * mist) * (1.0 - 0.45 * min(lamp, 1.0)) * smoothstep(0.0, 0.03, in_));
       // mending: a web of molten gold knits in from the rim, and the crust closes behind it
@@ -73,36 +74,23 @@ fn sky(rd: vec3f) -> vec4f { // rgb, and how much of it is the moon or its shard
   let hc = textureSampleLevel(tNoise, sRep, vec3f(rd.x * 1.3, rd.y * 5.0, u.n2.y + 0.3) + 0.1, 0.0); c *= 0.35 + 1.3 * smoothstep(0.30, 0.75, hc.z * 0.6 + hc.w * 0.4); // high thin cloud
   var m = moonDisc(rd);
   // low down it shines through ever more air: it reddens, dims and dissolves before the far plain takes it
-  let dip = sqrt(2.0 * u.cam.y / R0); let sink = smoothstep(-dip + 0.004, -dip + 0.085, rd.y); m = vec4f(m.rgb * mix(vec3f(0.50, 0.24, 0.16), vec3f(1.0), sink), m.a); let dense = 1.0 - smoothstep(-dip + 0.012, -dip + 0.066, rd.y);
-  c = mix(c, m.rgb, min(m.a, 1.0) * (1.0 - 0.92 * dense)); var body = m.a * (1.0 - 0.92 * dense); // what has dissolved takes the haze of the far sky, not the thin air before the moon
-  // pieces of the shell: dark ones drifting off all round, burning ones falling below it, each under its own trail
-  if (u.mstat.x > 0.2) {
-    let e1 = normalize(cross(vec3f(0.0, 1.0, 0.0), u.moon.xyz)); let e2 = cross(u.moon.xyz, e1); let k = vec2f(dot(rd, e1), dot(rd, e2)) / sin(u.moon.w); let kl = length(k); let go = (u.mstat.x - 0.2) / 0.72;
-    if (kl < 3.4 && dot(rd, u.moon.xyz) > 0.0) {
-      let nz = textureSampleLevel(tNoise, sRep, vec3f(k * 1.1, 0.7), 0.0);
-      let tick = u.tim.w * 0.055;
-      for (var i = -1.0; i <= 1.0; i += 1.0) { for (var j = 0.0; j < 2.0; j += 1.0) {
-        let col = floor(k.x * 5.0) + i; let h = hash21(vec2f(col, 3.0 + j * 9.0)); let h2_ = hash21(vec2f(col, 70.0 + j * 9.0)); let run = tick * (0.7 + 0.6 * h2_) + h; let f = fract(run); let hh = hash21(vec2f(col + 40.0, floor(run) + j * 9.0));
-        let x0 = (col + 0.15 + 0.7 * hh) / 5.0; if (abs(x0) > 1.25 || hh > 0.72 * go) { continue; }
-        let y0 = -0.55 - 2.6 * f * (0.5 + 0.5 * f); let size = 0.018 + 0.045 * hh * hh; let dx = k.x - x0 * (1.0 + 0.10 * f) + (nz.x - 0.5) * 0.10 * smoothstep(0.0, 0.6, k.y - y0); let dy = k.y - y0;
-        let tail = 0.35 + 0.8 * h2_; let up_ = dy / tail; let show = smoothstep(0.0, 0.12, f) * smoothstep(1.0, 0.75, f) * smoothstep(0.9, 1.05, kl);
-        if (up_ > -0.2 && up_ < 1.0) { let wd = size * (1.0 + 0.8 * up_); let torn = smoothstep(0.25, 0.75, textureSampleLevel(tNoise, sRep, vec3f(k.x * 7.0, (k.y - y0) * 2.6, h * 9.0), 0.0).x + 0.45 * (1.0 - up_)); c += vec3f(1.0, 0.24, 0.045) * exp(-dx * dx / (wd * wd)) * torn * smoothstep(-0.02, 0.05, up_) * pow(1.0 - max(up_, 0.0), 1.5) * 2.6 * show; }
-        let rock = smoothstep(1.0, 0.75, length(vec2f(dx, dy * 0.8)) / size + (nz.y - 0.5) * 0.9); c = mix(c, vec3f(0.06, 0.013, 0.010), rock * show);
-      } }
-    }
-  }
+  let dip = sqrt(2.0 * u.cam.y / R0); let sink = smoothstep(-dip + 0.004, -dip + 0.085, rd.y); m = vec4f(m.rgb * mix(vec3f(0.50, 0.24, 0.16), vec3f(1.0), sink), m.a); let dense = 1.0 - smoothstep(-dip + 0.008, -dip + 0.070, rd.y);
+  c = mix(c, m.rgb, min(m.a, 1.0) * (1.0 - dense)); var body = m.a * (1.0 - dense); // what has dissolved takes the haze of the far sky, not the thin air before the moon
   let g = acos(clamp(dot(rd, u.moon.xyz), -1.0, 1.0)) - u.moon.w;
   c += u.moonC.rgb * (0.22 * exp(-max(g, 0.0) * 26.0) + 0.05 * exp(-max(g, 0.0) * 5.0) + u.mstat.x * (1.1 * exp(-max(g, 0.0) * 40.0) + 0.26 * exp(-max(g, 0.0) * 9.0))) * (1.0 - min(m.a, 1.0));
   // the plates that snapped: light bursts out where they were, splinters fly, and they turn over and over on their way out and down
   let ks = onDisc(rd); if (dot(rd, u.moon.xyz) > 0.5 && dot(ks, ks) < 9.0) {
+    for (var j = 0; j < LOOSE; j++) { // the light of all of them first, so that what flies stands dark before it
+      let B = u.shB[j]; if (B.x < 0.5 || B.z > 1.6) { continue; } let A = u.shA[j]; let hw = HALF[j]; let v0 = ks - SEALS[j];
+      { let dir = normalize(SEALS[j] + 1e-4); let al = dot(v0, dir); if (al > -0.12 && al < 1.5) { let ac = v0.x * dir.y - v0.y * dir.x; let wd = 0.6 * hw + 0.20 * max(al, 0.0); let st = textureSampleLevel(tNoise, sRep, vec3f(ac / (0.16 + max(al, 0.0)) * 0.9, f32(j) * 0.31, B.z * 0.10), 0.0); let hotter = exp(-B.z * 3.5); c += vec3f(1.0, 0.09 + 0.20 * hotter, 0.010 + 0.045 * hotter) * smoothstep(-0.12, 0.14, al) * exp(-ac * ac / (wd * wd)) * exp(-max(al, 0.0) * 2.2) * smoothstep(0.35, 0.75, st.x) * (0.5 * A.w * A.w * step(B.z, 0.0) + 3.0 * exp(-B.z * 4.6) * step(1e-4, B.z)); }
+        if (B.z > 0.0) { c += vec3f(1.0, 0.09 + 0.26 * exp(-B.z * 5.0), 0.010 + 0.070 * exp(-B.z * 5.0)) * 2.6 * exp(-B.z * 6.0) * exp(-dot(v0, v0) * 26.0); } }
+    }
     for (var j = 0; j < LOOSE; j++) {
       let B = u.shB[j]; if (B.x < 0.5 || B.z > 11.0) { continue; } let A = u.shA[j]; let C = u.shC[j]; let hw = HALF[j]; let v0 = ks - SEALS[j];
-      if (B.z < 1.6) { let dir = normalize(SEALS[j] + 1e-4); let al = dot(v0, dir); if (al > -0.12 && al < 1.5) { let ac = v0.x * dir.y - v0.y * dir.x; let wd = 0.6 * hw + 0.20 * max(al, 0.0); let st = textureSampleLevel(tNoise, sRep, vec3f(ac / (0.16 + max(al, 0.0)) * 0.9, f32(j) * 0.31, B.z * 0.10), 0.0); let hotter = exp(-B.z * 3.5); c += vec3f(1.0, 0.09 + 0.20 * hotter, 0.010 + 0.045 * hotter) * smoothstep(-0.12, 0.14, al) * exp(-ac * ac / (wd * wd)) * exp(-max(al, 0.0) * 2.2) * smoothstep(0.35, 0.75, st.x) * (0.5 * A.w * A.w * step(B.z, 0.0) + 3.0 * exp(-B.z * 4.6) * step(1e-4, B.z)); }
-        if (B.z > 0.0) { c += vec3f(1.0, 0.09 + 0.26 * exp(-B.z * 5.0), 0.010 + 0.070 * exp(-B.z * 5.0)) * 2.6 * exp(-B.z * 6.0) * exp(-dot(v0, v0) * 26.0); } }
-      if (B.z > 0.0 && B.z < 3.2) { for (var m = 0; m < 8; m++) { // splinters, stretched by their speed while they are fast
-        let h = fract(vec3f(f32(j) * 0.731 + f32(m) * 0.377, f32(j) * 0.419 + f32(m) * 0.613, f32(j) * 0.157 + f32(m) * 0.829)); let to = normalize(SEALS[j] + (h.xy - 0.45) * 1.5 + 1e-4); let r = hw * (0.07 + 0.17 * h.z * h.z) * smoothstep(3.2, 2.0, B.z); let go_ = (1.2 + 4.0 * h.x) * exp(-B.z / 0.6);
+      if (B.z > 0.0 && B.z < 3.2) { for (var m = 0; m < 10; m++) { // splinters, stretched by their speed while they are fast
+        let h = fract(vec3f(f32(j) * 0.731 + f32(m) * 0.377, f32(j) * 0.419 + f32(m) * 0.613, f32(j) * 0.157 + f32(m) * 0.829)); let to = normalize(SEALS[j] + (h.xy - 0.45) * 1.5 + 1e-4); let r = hw * (0.07 + 0.34 * h.z * h.z * h.z) * smoothstep(3.2, 2.0, B.z); let go_ = (1.2 + 4.0 * h.x) * exp(-B.z / 0.6);
         let q0 = v0 - to * ((1.2 + 4.0 * h.x) * 0.6 * (1.0 - exp(-B.z / 0.6)) + 0.10 * B.z) + vec2f(0.0, 0.075 * B.z * B.z); let sm = go_ * 0.021; let al2 = clamp(dot(q0, to), -sm, sm); let q = q0 - to * al2; if (dot(q, q) > r * r * 9.0) { continue; } let an = B.z * (3.0 + 6.0 * h.y) + h.z * 6.0; let g = vec2f(q.x * cos(an) + q.y * sin(an), q.y * cos(an) - q.x * sin(an));
-        let e = r * (1.0 - 0.80 * abs(al2) / max(sm, 1e-4) * smoothstep(0.004, 0.02, sm)) - max(abs(g.x) * 0.9 + abs(g.y) * 0.45, abs(g.y) * 1.5 - g.x * 0.3); if (e > 0.0) { let cv = smoothstep(0.0, 0.003, e); c = mix(c, vec3f(0.030, 0.007, 0.004) + vec3f(1.0, 0.27, 0.045) * (4.5 * exp(-B.z * 2.2) + 0.7 * exp(-e * 400.0)), cv); body = mix(body, 1.0, cv); } } }
+        let e = r * (1.0 - 0.80 * abs(al2) / max(sm, 1e-4) * smoothstep(0.004, 0.02, sm)) - max(abs(g.x) * 0.9 + abs(g.y) * 0.45, abs(g.y) * 1.5 - g.x * 0.3); if (e > 0.0) { let cv = smoothstep(0.0, 0.003, e); c = mix(c, vec3f(0.030, 0.007, 0.004) + vec3f(1.0, 0.27, 0.045) * (2.2 * exp(-B.z * 7.0) + 0.9 * exp(-e * 400.0) + 1.6 * step(r, hw * 0.10) * exp(-B.z * 1.2)), cv); body = mix(body, 1.0, cv); } } }
       let v = ks - A.xy; let sp = length(C.xy); let falls = smoothstep(2.2, 5.0, B.z);
       if (B.z > 0.0) { let to = C.xy / max(sp, 1e-3); let al = -dot(v, to); let len = 0.10 + 0.42 * sp; if (al > 0.0 && al < len) { let l = al / len; let n = textureSampleLevel(tNoise, sRep, vec3f(ks * 3.2 + f32(j) * 0.37, B.z * 0.12), 0.0); let ac = v.x * to.y - v.y * to.x + (n.z - 0.5) * 0.12 * l; let wd = hw * (0.75 - 0.30 * l); c += vec3f(1.0, 0.22, 0.035) * exp(-ac * ac / (wd * wd)) * smoothstep(0.30, 0.72, n.x + 0.4 * (1.0 - l)) * pow(1.0 - l, 1.5) * (0.5 * exp(-B.z * 0.9) + 1.7 * falls * smoothstep(0.96, 1.10, length(ks))); } }
       if (!near(ks, j)) { continue; }
@@ -113,7 +101,7 @@ fn sky(rd: vec3f) -> vec4f { // rgb, and how much of it is the moon or its shard
       let n1 = textureSampleLevel(tNoise, sRep, vec3f(q * 0.62, 0.5), 0.0); let n4 = textureSampleLevel(tNoise, sRep, vec3f(q * 2.1 + vec2f(0.03, -0.04), 0.2), 0.0);
       let rock = (0.25 + 0.9 * n3.x) * clamp(0.60 + 3.5 * (n3.x - n4.x), 0.05, 1.9); let vein = pow(sat(1.0 - abs(n1.z - 0.5) * 16.0), 3.0) * n3.w; let glint = pow(sat(1.0 - C.w), 2.0);
       var s = vec3f(0.085, 0.015, 0.008) * rock * (0.45 + 0.8 * C.w + 3.0 * glint) + vec3f(1.0, 0.24, 0.036) * (0.9 * exp(-p.e * 420.0) + 0.5 * vein + 0.6 * falls * exp(-p.e * 80.0));
-      let cool = smoothstep(0.0, 0.9, B.z); if (cool < 1.0) { s = mix((crust(q).o + vec3f(1.0, 0.30, 0.055) * 4.5 * smoothstep(0.010, 0.0, p.e)) * u.moonC.w, s, cool); } // it leaves with the crust's own glow and cools on the way
+      let cool = smoothstep(0.0, 0.16, B.z); if (cool < 1.0) { s = mix((crust(q).o + vec3f(1.0, 0.30, 0.055) * 4.5 * smoothstep(0.010, 0.0, p.e)) * u.moonC.w, s, cool); } // it leaves with the crust's own glow and cools on the way
       let cv = smoothstep(0.0, 0.004, p.e); c = mix(c, s, cv); body = mix(body, 1.0, cv);
     }
   }

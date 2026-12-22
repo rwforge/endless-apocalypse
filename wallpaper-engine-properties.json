@@ -1,0 +1,94 @@
+{
+  "general": {
+    "properties": {
+      "quality": {
+        "order": 100,
+        "text": "Quality",
+        "type": "combo",
+        "value": "high",
+        "options": [
+          {
+            "label": "Ultra",
+            "value": "ultra"
+          },
+          {
+            "label": "High",
+            "value": "high"
+          },
+          {
+            "label": "Medium",
+            "value": "medium"
+          },
+          {
+            "label": "Low",
+            "value": "low"
+          }
+        ]
+      },
+      "phase": {
+        "order": 101,
+        "text": "Phase",
+        "type": "combo",
+        "value": "cycle",
+        "options": [
+          {
+            "label": "The full cycle, 4 minutes",
+            "value": "cycle"
+          },
+          {
+            "label": "Dark land",
+            "value": "dark"
+          },
+          {
+            "label": "Approach",
+            "value": "approach"
+          },
+          {
+            "label": "Under the rain",
+            "value": "rain"
+          },
+          {
+            "label": "Burnt land",
+            "value": "burnt"
+          }
+        ]
+      },
+      "activity": {
+        "order": 102,
+        "text": "Meteor activity",
+        "type": "slider",
+        "value": 1,
+        "min": 0,
+        "max": 2,
+        "step": 0.1,
+        "fraction": true,
+        "precision": 2,
+        "editable": true
+      },
+      "brightness": {
+        "order": 103,
+        "text": "Brightness",
+        "type": "slider",
+        "value": 1,
+        "min": 0.3,
+        "max": 2,
+        "step": 0.05,
+        "fraction": true,
+        "precision": 2,
+        "editable": true
+      },
+      "dragon": {
+        "order": 104,
+        "text": "The dragon in the moon",
+        "type": "bool",
+        "value": true
+      },
+      "parallax": {
+        "order": 105,
+        "text": "Lean after the mouse",
+        "type": "bool",
+        "value": false
+      }
+    }
+  }
+}

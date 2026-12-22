@@ -4,7 +4,7 @@ fn rnd2(c: vec2i, n: i32, seed: i32) -> vec4f { let a = rnd(vec3i(c, 3), n, seed
 fn craterShape(x: f32, R: f32, fresh: f32) -> f32 {
   if (x > 4.0) { return 0.0; }
   let big = smoothstep(2.2, 4.5, R); let depth = 0.38 * R / (1.0 + 0.32 * R);
-  let rim = 0.30 * depth * mix(0.6, 1.0, fresh);
+  let rim = mix(0.52, 0.32, big) * depth * mix(0.7, 1.0, fresh); // raised, or a crater looks punched out
   var h = 0.0;
   if (x < 1.0) {
     let bowl = -depth * (1.0 - x * x) + rim * x * x;
@@ -24,7 +24,7 @@ fn craters(uv: vec2f, n: i32, r0: f32, r1: f32, chance: f32, seed: i32) -> vec2f
     let R = mix(r0, r1, r.z * r.z * r.z); let v = (s - vec2f(o) - 0.2 - 0.6 * r.xy) * cell; let l = length(v);
     if (l > R * 4.0) { continue; }
     let a = v / max(l, 1e-4); let wob = 1.0 + 0.07 * sin(a.x * 5.0 + q.y * 6.0) + 0.06 * sin(a.y * 7.0 + q.z * 6.0);
-    let x1 = l / (R * wob); h += craterShape(x1, R, q.w) * mix(0.30, 1.0, q.w);
+    let x1 = l / (R * wob); let rag = 1.0 + 0.10 * perlin(vec3f(uv, 0.37), 160, seed + 3) * smoothstep(1.6, 0.8, x1); h += craterShape(x1 * rag, R, q.w) * mix(0.42, 1.0, q.w);
     let an = atan2(a.y, a.x); let ray = pow(0.5 + 0.5 * sin(an * 9.0 + sin(an * 4.0 + q.y * 6.0) * 2.0 + q.z * 6.0), 3.0);
     e = max(e, smoothstep(0.55, 0.95, q.w) * smoothstep(0.75, 1.0, x1) * (exp(-(x1 - 1.0) * 1.9) + 0.7 * ray * exp(-(x1 - 1.0) * 0.75)));
   } }
