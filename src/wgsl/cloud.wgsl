@@ -55,12 +55,13 @@ fn gather(ro: vec3f, rd: vec3f, tEnd: f32) {
 }
 struct Near { v: vec4f, i: i32, c: f32 }
 var<private> pnext: f32; // where along the ray the next plume may begin
+var<private> psize: f32; // and how long a stride may be there, so that none steps over a flame
 fn plumesAt(p: vec3f, t: f32, foot: f32) -> Near {
-  var r: Near; r.v = vec4f(-1e3, 0.0, 1.0, 0.0); r.i = -1; pnext = 1e6;
+  var r: Near; r.v = vec4f(-1e3, 0.0, 1.0, 0.0); r.i = -1; pnext = 1e6; psize = 1e6;
   for (var j = 0; j < pn; j++) {
     if (t > p1[j]) { continue; }
     if (t < p0[j]) { pnext = min(pnext, p0[j]); continue; }
-    var v: vec4f; var c = 0.0; if (plumes[pid[j]].b.z < 0.0) { v = trailAt(p, plumes[pid[j]], foot); c = cloudy; } else { v = plumeAt(p, plumes[pid[j]], pid[j], foot, 2); } if (v.x < 0.0) { p0[j] = t - v.x * 0.80; pnext = min(pnext, p0[j]); } // nothing of it before that: it need not be asked again until then
+    var v: vec4f; var c = 0.0; if (plumes[pid[j]].b.z < 0.0) { v = trailAt(p, plumes[pid[j]], foot); c = cloudy; } else { v = plumeAt(p, plumes[pid[j]], pid[j], foot, 2); } psize = min(psize, 0.30 * plumes[pid[j]].a.w); if (v.x < 0.0) { p0[j] = t - v.x * 0.80; pnext = min(pnext, p0[j]); } // nothing of it before that: it need not be asked again until then
     if (v.x > r.v.x) { r.v = v; r.i = j; r.c = c; }
   }
   return r;
@@ -91,17 +92,18 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_inde
     let st0 = max(max(0.035, t * STEP_K) * (1.0 + 0.004 * fi), need);
     let foot = max(t * u.jit.w, st0 * 0.10);
     var fe = vec4f((t - tBase) / 0.85, 0.0, 0.0, 1.0); if (!under) { fe = fieldFine(p, w, foot); } let wide = max(st0 - 0.12, 0.0) * 0.25; var e = fe.x + wide * fe.z; // far off, edges are widened to the step so thin cloud is never skipped
-    var pl: Near; pl.i = -1; pnext = 1e6; if (pn > 0) { pl = plumesAt(p, t, foot); if (pl.v.x > e) { e = pl.v.x; } else { pl.i = -1; } }
-    if (e <= 0.0) { pe = e; pt = t; fine = 0.3; let jit = 0.80 + 0.40 * fract(rnd + fi * 0.618034); let toNext = max(pnext - t, st0 * 0.40 * jit) + 0.002; t += min(select(max(st0 * 0.62, -e * 0.85) * jit, tBase - t + 0.002 + 0.3 * st0 * rnd, under), toNext); continue; }
+    var pl: Near; pl.i = -1; pnext = 1e6; psize = 1e6; if (pn > 0) { pl = plumesAt(p, t, foot); if (pl.v.x > e) { e = pl.v.x; } else { pl.i = -1; } }
+    if (e <= 0.0) { pe = e; pt = t; fine = 0.3; let jit = 0.80 + 0.40 * fract(rnd + fi * 0.618034); let toNext = max(pnext - t, min(st0 * 0.40, psize) * jit) + 0.002; t += min(select(max(st0 * 0.62, -e * 0.85) * jit, tBase - t + 0.002 + 0.3 * st0 * rnd, under), toNext); continue; }
+    let sq = min(st0, psize); // the stride here, or a flame thinner than it would be passed over, or fade
     if (pe < 0.0) { // just went in: go back to the surface, so every ray starts its light at the same depth
-      t = mix(pt, t, sat(pe / (pe - e))) + st0 * 0.12 * rnd; pe = 1.0; continue;
+      t = mix(pt, t, sat(pe / (pe - e))) + select(st0, sq, pl.i >= 0) * 0.12 * rnd; pe = 1.0; continue;
     }
     let st = st0 * fine; fine = min(fine * 1.35, 1.0);
     let soft = max(u.cl.y * (1.0 + 9.0 * fe.y), st0 * 0.8); let sl = max(soft, 0.05);
     if (pl.i >= 0) {
       // dust: thick, brown, lit by the volume from outside and by its own fire from within
-      let P = plumes[pid[pl.i]]; let R = P.a.w; let sp = max(st, select(0.075 * R, R * (0.012 + 0.0095 * min(pl.v.w, 9.0)), P.b.z < 0.0)); let heat = pl.v.y; let trail = P.b.z < 0.0; let thin = select(mix(1.0, 0.50, smoothstep(12.0, 40.0, P.b.x)), max(mix(0.80, 0.15, smoothstep(0.5, 13.0, pl.v.w)), 0.46 * pl.c), trail);
-      let ex = u.cl.x * 0.75 * smoothstep(0.0, max(select(mix(0.10, 0.34, smoothstep(14.0, 36.0, P.b.x)), mix(0.28, 0.95, pl.c), trail) * R, st0 * 0.7), e) * (0.015 + 0.985 * thin * thin) * min(1.0, 0.7 / st0);
+      let P = plumes[pid[pl.i]]; let R = P.a.w; let sp = max(min(st, sq), select(0.075 * R, R * (0.012 + 0.0095 * min(pl.v.w, 9.0)), P.b.z < 0.0)); let heat = pl.v.y; let trail = P.b.z < 0.0; let thin = select(mix(1.0, 0.50, smoothstep(12.0, 40.0, P.b.x)), max(mix(0.80, 0.15, smoothstep(0.5, 13.0, pl.v.w)), 0.46 * pl.c), trail);
+      let ex = u.cl.x * 0.75 * smoothstep(0.0, max(select(mix(0.10, 0.34, smoothstep(14.0, 36.0, P.b.x)), mix(0.28, 0.95, pl.c), trail) * R, sq * 0.7), e) * (0.015 + 0.985 * thin * thin) * min(1.0, 0.7 / sq);
       let a = 1.0 - exp(-ex * sp);
       if (a > 0.002) {
         let q = vec3f(uv, volW(t)); let a0 = textureSampleLevel(tA0, sCl, q, 0.0); let a1 = textureSampleLevel(tA1, sCl, q, 0.0); let b0 = textureSampleLevel(tB0, sCl, q, 0.0); let b1 = textureSampleLevel(tB1, sCl, q, 0.0);
