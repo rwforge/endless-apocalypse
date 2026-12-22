@@ -39,6 +39,7 @@ These win over `PROMPT.md` where they differ.
 - `node tools/rec.mjs <out.mp4> <w>x<h> "<query>" <t0> <t1> <scene seconds a frame>` records; `python tools/cycle.py` reads luma by phase and the
   flash rules from a recording, `python tools/pops.py` finds what jumps in one frame, `python tools/blink.py`
   the small things that do, in a full-size recording. Run both after any change to events or lifetimes.
+- `node tools/film.mjs film/<name>.mp4 1920x1080 2 "loop=1&tier=ultra" 0 240 30 16` a film to show: drawn at twice the size, one unbroken run of about half an hour, so in the background.
 - `python tools/swim.py captures/<dir> x,y,w,h` how much edges wobble beyond steady flight: bare plain reads 0.14 px, which is the method's own floor.
 - `?steps=400` lets a ray take that many steps: against it one sees what the tier's own number leaves out. `node tools/eval.mjs x "__in('S.nP')"` asks the page anything.
 - `node tools/still.mjs "<query>" <time> <out.png>` holds scene time still: what still changes is sampling noise. `node tools/ab.mjs <rounds> "<times>"
