@@ -1,5 +1,5 @@
 // ---- renderer: textures, passes, one frame
-const UF = ['cam', 'cR', 'cU', 'cF', 'pcam', 'pR', 'pU', 'pF', 'res', 'cres', 'jit', 'num', 'n0', 'n1', 'n2', 'n3', 'n4', 'cl', 'key', 'keyC', 'moon', 'moonC', 'amb', 'bou', 'haz', 'hazC', 'skyC', 'glow', 'belt', 'film', 'lift', 'veil', 'lay', 'gjit', 'lit', 'tim', ['openA', 3], ['openB', 3], 'mstat', 'drag', ['shA', LSH], ['shB', LSH], ['shock', 3],
+const UF = ['cam', 'cR', 'cU', 'cF', 'pcam', 'pR', 'pU', 'pF', 'res', 'cres', 'jit', 'num', 'n0', 'n1', 'n2', 'n3', 'n4', 'cl', 'key', 'keyC', 'moon', 'moonC', 'amb', 'bou', 'haz', 'hazC', 'skyC', 'glow', 'belt', 'film', 'lift', 'veil', 'lay', 'gjit', 'lit', 'tim', ['openA', 3], ['openB', 3], 'mstat', 'drag', ['shA', LSH], ['shB', LSH], ['shC', LSH], ['shock', 3],
   ['holeA', 8], ['holeB', 8]];
 const UO = {}; let USIZE = 0;
 for (const f of UF) { const [n, k] = Array.isArray(f) ? f : [f, 1]; UO[n] = USIZE; USIZE += 4 * k; }
@@ -32,7 +32,7 @@ async function initDevice() {
   G.craters = cbo = device.createBuffer({ size: S.C.byteLength, usage: BU.STORAGE | BU.COPY_DST });
   G.plumes = pbo = device.createBuffer({ size: S.P.byteLength, usage: BU.STORAGE | BU.COPY_DST });
   G.drg = dbo = device.createBuffer({ size: DG.byteLength, usage: BU.STORAGE | BU.COPY_DST });
-  dragonPose(0, 1, 0, 0); { const ix = new Uint16Array(dragonI.length + (dragonI.length & 1)); ix.set(dragonI); dib = device.createBuffer({ size: ix.byteLength, usage: BU.INDEX | BU.COPY_DST }); queue.writeBuffer(dib, 0, ix); }
+  dragonPose(0, 0, 0, 0, 0); { const ix = new Uint16Array(dragonI.length + (dragonI.length & 1)); ix.set(dragonI); dib = device.createBuffer({ size: ix.byteLength, usage: BU.INDEX | BU.COPY_DST }); queue.writeBuffer(dib, 0, ix); }
   G.sCl = device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' });
   G.sRep = device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat' });
   G.sAni = device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat', maxAnisotropy: 8 });
@@ -57,12 +57,11 @@ async function buildPasses() {
   P.ground = makePass({ name: 'ground', topology: 'triangle-strip', binds: { tLand: T2, tMat: T2, tRock: T2, tScar: T2, tNoise: T3, tWx: T2, tHaze: T3, lights: 'storage:array<Light>', tA0: T3 }, code: V.scarmap + V.glow + V.ground, targets: [{ format: HDR }, { format: 'r32float' }], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } });
   P.cloud = makePass({ name: 'cloud', compute: true, consts: K, binds: { tNoise: T3, tWx: T2, tBlue: T2, tDist: T2U, ...VOL, tHaze: T3, plumes: 'storage:array<Plume>', oCloud: O2, oCDist: O2 }, code: 'const LT = array<f32, 3>(0.03, 0.12, 0.40);\nconst LF = array<f32, 3>(0.0, 0.06, 0.10);\n' + V.field + V.plume + V.cloud });
   P.resolve = makePass({ name: 'resolve', compute: true, binds: { tCloud: T2, tCDist: T2, tDist: T2U, tHist: T2, oHist: O2 }, code: V.resolve });
-  P.compose = makePass({ name: 'compose', binds: { tNoise: T3, tCl: T2, tCDist: T2, tLandC: T2, tDist: T2U, tHaze: T3 }, code: F + V.moon + V.sky + V.compose, targets: [{ format: HDR }] });
+  P.compose = makePass({ name: 'compose', binds: { tNoise: T3, tCl: T2, tCDist: T2, tLandC: T2, tDist: T2U, tHaze: T3, tDrag: T2 }, code: F + V.moon + V.sky + V.compose, targets: [{ format: HDR }] });
   P.meteor = makePass({ name: 'meteor', topology: 'triangle-strip', binds: { mets: 'storage:array<Met>', tNoise: T3, tCl: T2, tCDist: T2, tDist: T2U, tHaze: T3 }, code: V.meteor, targets: [{ format: HDR, blend: { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] });
   P.arcs = makePass({ name: 'arcs', topology: 'triangle-strip', binds: { plumes: 'storage:array<Plume>', tLand: T2, tNoise: T3, tCl: T2, tCDist: T2, tDist: T2U, tHaze: T3 }, code: V.plume + V.arcs, targets: [{ format: HDR, blend: { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] });
   P.sparks = makePass({ name: 'sparks', topology: 'triangle-strip', binds: { plumes: 'storage:array<Plume>', tNoise: T3, tCl: T2, tCDist: T2, tDist: T2U, tHaze: T3 }, code: V.plume + V.sparks, targets: [{ format: HDR, blend: { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] });
-  P.dragon = makePass({ name: 'dragon', samples: 4, binds: { drg: 'storage:array<vec4f>', tNoise: T3, tHaze: T3 }, code: V.moon + V.dragon, targets: [{ format: HDR }], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } });
-  P.dragonput = makePass({ name: 'dragonput', topology: 'triangle-strip', binds: { tDrag: T2, tNoise: T3, tCl: T2, tDist: T2U }, code: V.moon + V.dragonput, targets: [{ format: HDR, blend: { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] });
+  P.dragon = makePass({ name: 'dragon', samples: 4, binds: { drg: 'storage:array<vec4f>', tNoise: T3 }, code: V.dragon, targets: [{ format: HDR, blend: { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } } }] });
   P.down = makePass({ name: 'down', fs: 'down', binds: { tIn: T2 }, code: F + V.bloom, targets: [{ format: HDR }] });
   P.up = makePass({ name: 'up', fs: 'up', binds: { tIn: T2 }, code: F + V.bloom, targets: [{ format: HDR, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] });
   P.post = makePass({ name: 'post', binds: { tHdr: T2, tBloom: T2 }, code: F + V.post, targets: [{ format: FMT }] });
@@ -111,7 +110,7 @@ function resize(w, h) {
   canvas.width = W; canvas.height = H; ctx.configure({ device, format: FMT, alphaMode: 'opaque' });
   texture('tGround', W, H, HDR, { rt: 1 }); texture('tDist', W, H, 'r32float', { rt: 1 }); texture('depth', W, H, 'depth32float');
   texture('tCloud', CW, CH, HDR); texture('tCDist', CW, CH, HDR); texture('land0', W, H, HDR); texture('land1', W, H, HDR); texture('hist0', W, H, HDR); texture('hist1', W, H, HDR); texture('hdr', W, H, HDR, { rt: 1 });
-  if (!G.tDrag) { texture('tDrag', 1024, 1024, HDR, { rt: 1 }); texture('dragMS', 1024, 1024, HDR, { samples: 4 }); texture('dragZ', 1024, 1024, 'depth32float', { samples: 4 }); }
+  if (!G.tDrag) { texture('tDrag', 1024, 1024, HDR, { rt: 1 }); texture('dragMS', 1024, 1024, HDR, { samples: 4 }); }
   const [vx, vy, vz] = tier.vol; for (const n of ['tA0', 'tA1', 'tB0', 'tB1', 'tHaze']) texture(n, vx, vy, HDR, { d: vz });
   for (let i = 0; i < tier.bloom; i++) texture('bl' + i, max(1, W >> (i + 1)), max(1, H >> (i + 1)), HDR, { rt: 1 });
   dropBindGroups(); histReset = true;
@@ -137,9 +136,8 @@ function uniforms(t) {
   copy('cl', S.cl); copy('key', S.key); copy('keyC', S.keyC); copy('moon', S.moon, S.moonR); copy('moonC', S.moonC); copy('amb', S.amb); copy('bou', S.bou); copy('haz', S.haz); copy('hazC', S.hazC);
   copy('skyC', S.sky); copy('glow', S.glow); set4('belt', S.belt, 0, 0, 0); { const p = 2 * (LOOP ? TILES.n2[0] : TILES.n2[1]); set4('veil', S.veil, fract(S.flown / p), S.nP, 0); } set4('film', S.exposure * settings.brightness, S.bloom, 0, 0); copy('lift', S.lift);
   const lu = S.flown * LAY[1] / 96, lv = S.flown * LAY[0] / 96; set4('lay', LAY[0], LAY[1], fract(lu), fract(lv));
-  const gj = GJ[frameNo & 7]; set4('gjit', gj[0] * 2 / W, gj[1] * 2 / H, 2 * UD[UO.cU + 3] / H, 0); copy('lit', S.lit); set4('tim', TAU * fract(t / CYCLE), S.tc, 0, mod(t, CYCLE)); UD.set(S.openA, UO.openA); UD.set(S.openB, UO.openB); set4('mstat', S.crack, S.push, 0.25 / settings.fps, 0); UD.set(S.shA, UO.shA); UD.set(S.shB, UO.shB); UD.set(S.shock, UO.shock);
-  if (D.on) { const o = UO.cF, r = UO.cR, q = UO.cU, dx = D.x - S.cx, dy = D.y - S.ch, w = max(dx * UD[o] + dy * UD[o + 1] + D.z * UD[o + 2], 0.1), ty = UD[q + 3]; // the square of the screen it is drawn in
-    set4('drag', (dx * UD[r] + dy * UD[r + 1] + D.z * UD[r + 2]) / (w * ty), (dx * UD[q] + dy * UD[q + 1] + D.z * UD[q + 2]) / (w * ty), 20 / (w * ty), w); queue.writeBuffer(dbo, 0, DG); }
+  const gj = GJ[frameNo & 7]; set4('gjit', gj[0] * 2 / W, gj[1] * 2 / H, 2 * UD[UO.cU + 3] / H, 0); copy('lit', S.lit); set4('tim', TAU * fract(t / CYCLE), S.tc, 0, mod(t, CYCLE)); UD.set(S.openA, UO.openA); UD.set(S.openB, UO.openB); set4('mstat', S.crack, S.push, 0.25 / settings.fps, S.flash); UD.set(S.shA, UO.shA); UD.set(S.shB, UO.shB); UD.set(S.shC, UO.shC); UD.set(S.shock, UO.shock);
+  set4('drag', D.on, S.gap, 0, 0); if (D.on) queue.writeBuffer(dbo, 0, DG);
   UD.set(S.HA, UO.holeA); UD.set(S.HB, UO.holeB);
   queue.writeBuffer(ubo, 0, UD); if (S.nL) queue.writeBuffer(lbo, 0, S.L, 0, S.nL * 8); if (S.nM) queue.writeBuffer(mbo, 0, S.M, 0, S.nM * 12);
   if (S.nC) queue.writeBuffer(cbo, 0, S.C, 0, S.nC * 8); if (S.nP) queue.writeBuffer(pbo, 0, S.P, 0, S.nP * 12);
@@ -163,12 +161,11 @@ function draw(t) {
   compute(e, 3, P.cloud, 'a', { oCloud: 'tCloud', oCDist: 'tCDist' }, ceil(CW / 8), ceil(CH / 8));
   compute(e, 4, P.resolve, 'r' + a, { tHist: 'hist' + a, oHist: cl }, ceil(W / 8), ceil(H / 8));
   if (D.on) {
-    r = e.beginRenderPass({ colorAttachments: [{ view: G.dragMS, resolveTarget: G.tDrag, loadOp: 'clear', storeOp: 'discard', clearValue: [0, 0, 0, 0] }], depthStencilAttachment: { view: G.dragZ, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'discard' } });
+    r = e.beginRenderPass({ colorAttachments: [{ view: G.dragMS, resolveTarget: G.tDrag, loadOp: 'clear', storeOp: 'discard', clearValue: [0, 0, 0, 0] }] });
     r.setBindGroup(0, commonBG); r.setPipeline(P.dragon.pipe); r.setBindGroup(1, bindGroup(P.dragon, 'a')); r.setIndexBuffer(dib, 'uint16'); for (let q = 0; q < 4; q++) r.drawIndexed(dragonI.length, 1, 0, q * DV, q); r.end();
   }
   r = e.beginRenderPass({ colorAttachments: [att(G.hdr)], timestampWrites: tsw(5) });
   r.setBindGroup(0, commonBG); r.setPipeline(P.compose.pipe); r.setBindGroup(1, bindGroup(P.compose, 'c' + a, { tCl: cl, tLandC: land })); r.draw(3);
-  if (D.on) { r.setPipeline(P.dragonput.pipe); r.setBindGroup(1, bindGroup(P.dragonput, 'd' + a, { tCl: cl })); r.draw(4); }
   if (S.nM) { r.setPipeline(P.meteor.pipe); r.setBindGroup(1, bindGroup(P.meteor, 'm' + a, { tCl: cl })); r.draw(4, S.nM); }
   if (S.nP) { r.setPipeline(P.arcs.pipe); r.setBindGroup(1, bindGroup(P.arcs, 'e' + a, { tCl: cl })); r.draw(26, S.nP * 30);
     r.setPipeline(P.sparks.pipe); r.setBindGroup(1, bindGroup(P.sparks, 's' + a, { tCl: cl })); for (let i = 0; i < S.nP; i++) if (S.P[i * 12 + 6] > 0 && S.P[i * 12 + 11] > 0.02) r.draw(4, 2600, 0, i * 2600); }

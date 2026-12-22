@@ -87,13 +87,15 @@ Three sources, so that the scene never depends on one spot in the sky:
   15 degrees wide, 41% of the frame height, and is the main light of the approach. First only its lower edge shows through the cloud (05),
   then all of it (06), then its shell cracks into glowing plates. It cracks and glows, but never bursts, so that it can rise
   again whole. From its first moment it sinks, slowly at first and faster once its seal has mended, until the horizon takes it.
+- **Small ones land too.** Even the tiny embers far off strike the ground that is there, with a spark and a little light.
 - **Fire rains** are the recurring motif, seven in a cycle: a volley of six to thirteen strikes among many small ones, falling out of the overcast itself,
   which glows from within where they come through and gives them shreds of cloud to drag along. No hole opens for them on cue.
-- **The seal**, once a cycle. Six times between 147 and 168 s, about four seconds apart and each time somewhere else, what is held inside throws itself
-  against the shell: the cracks flare, and two to four small, irregular shards burst out, tumble, shed crumbs and strike the horizon under the moon,
-  the largest as a strike the size of a mountain. In turn they lay open its flank, the head (its eye opens a second later), the tail, the crown, the claws
-  and the hook of a wing. About nine seconds after each push golden threads knit across the hole and the crust closes behind
-  them, so that never more than three places are open widely at once. The seams glow on and cool while the moon sets.
+- **The seal**, once a cycle. Six times between 147 and 168 s, at uneven intervals, what is held inside tries to spread its wings and cannot. It strains
+  against the shell for two seconds, trembling harder and harder; plates rattle in their places, the fire behind it flares, and its shadow stands on the
+  glowing shell. Then five or so small, uneven plates snap off like the bars of a cage and fly outwards, spinning, with a burst of light through the
+  hole, splinters and embers. One piece of each push strikes the horizon, hard, one of them the size of a mountain; the rest burn up. A thin haze hangs in
+  the holes. About nine seconds after each push a web of golden threads knits in from the rim and the crust closes behind it. The seams glow on and cool
+  while the moon sets.
 - **The belt's largest stones** come down along the whole horizon at the same time, six of them, slowly.
 
 ### Meteors and impacts
@@ -103,18 +105,18 @@ Three sources, so that the scene never depends on one spot in the sky:
   strip A).
 - **Distant barrages.** The main event over dark land, 100 km away and more, with the strike itself hidden behind a ridge or the horizon. Three
   to six strikes along one stretch of it, 2 to 6 s apart, then 10 to 20 s of darkness. Each glow builds over about 3 s, outlines the ridges
-  in front, colours the clouds above and dies down over 10 s or more. Tiny meteors keep falling into it.
+  in front, colours the clouds above, throws a red light over the land towards us and dies down over 10 s or more. Smoke hangs where each came down. Tiny meteors keep falling into it.
 - **Nearer impacts.** Under the rain most fall 40 to 120 km away. A flash that spreads through the clouds (09), a pressure ring that pushes the
   overcast outward, ember arcs (14), a fire column up to 20 km tall, about a third of the frame height at 100 km (11, 12), then a dust column
   that climbs through the hole and drifts (10). Seen from this altitude it all runs several times slower than in the close-up strips.
 
 ### What is held in the moon
-- **The dragon of the film, sealed**, curled round itself with its wings drawn about it as a shield (film at 4:48), and struggling. It never gets out,
-  and is never seen whole or in any large part. That is why the cycle can repeat: once in every cycle the seal nearly fails, and is mended.
-- **Look**, after the film at 3:13, 4:29 and 4:46: nearly black, a crown of swept spikes, a jagged jaw, armour in wavy bands of which only the edges
-  glow, a small, deep red eye. Behind it smoke with a dark red glow and drifting sparks. Everything soft, as through murk, and half lost in it.
-- **Motion.** It gathers itself for a second and a half, strikes, and sinks back.
-- **Without it.** It can be switched off; the holes then show only the smoke.
+- **The dragon of the film, sealed**, in one pose: shut in behind its own wings as at 4:48, knuckles high and uneven, the skin hanging between long
+  finger bones, claws and tail below. Its head is bowed out of sight: no face, no eyes. It never gets out, and is only ever a silhouette. That is why
+  the cycle can repeat: once in every cycle the seal nearly fails, and is mended.
+- **Look.** Black, with embers only along its bones; the skin lets a little of the fire through. Everything soft and half lost in haze.
+- **Motion.** Strain, tremble, a jerk outwards as the shell gives, then it sags. It never slides or turns.
+- **Without it.** It can be switched off; the shell still strains and breaks, without the shadow.
 
 ## Numbers
 Luma is linear-light luma of the final image, as defined in `reference/README.md`. Values marked *ours* are choices, not measurements.
@@ -214,7 +216,7 @@ pause or restart them.
 3. **Meteors and impacts.** The full chain from glow to cooling crater, and the burnt land it leaves behind.
 4. **Moon, fire rains and cycle.** All four phases, without the dragon. **Stop: show me the capture set, a recording of the cycle at half
    size and double speed, and 10 s under the rain at real speed and 24 fps.**
-5. **What the moon holds.** Its silhouette first, until a critic who is not told names it a dragon (done), then the seal: pushes, shards, mending.
+5. **What the moon holds.** Its silhouette first, until a critic who is not told names it a dragon (done), then the seal: strain, plates snapping, mending.
    **Stop: show me the seal breaking and mending, and the whole cycle.**
 6. **Finish.** Grading, tiers, Wallpaper Engine properties. Then ask me to close Unity for the final benchmark, and I run it on my desktop.
 

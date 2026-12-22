@@ -1,0 +1,6 @@
+// node tools/captive.mjs : draws the dragon of src/dragon.js in the moon's disc as a silhouette: at rest, straining, and as the shell gives. captures/dragon/captive.png
+import { readFileSync, writeFileSync } from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { ROOT } from './chrome.mjs';
+const src = ['math.js', 'dragon.js'].map((f) => readFileSync(path.join(ROOT, 'src', f), 'utf8')).join('\n'), D = new Function(src + ';return { dragonPose, dragonV, dragonI, DV }')();
+const poses = [[1, 0.05, 0.05, 0, 0], [3, 0.55, 0.45, 0.006, 0.6], [5, 0.75, 1, 0, -0.3]].map((a) => { const n = D.dragonPose(...a), v = []; for (let i = 0; i < n; i++) v.push(Array.from(D.dragonV.subarray(i * 8, i * 8 + 4))); return v; });
+const far = Math.max(...poses.flat().map((p) => Math.hypot(p[0], p[1]))); console.log(poses[0].length + ' vertices of ' + D.DV + ', ' + D.dragonI.length / 3 + ' triangles, reaches ' + far.toFixed(3) + ' radii' + (poses.flat(2).every(Number.isFinite) ? '' : ' NOT FINITE'));
+const f = path.join(ROOT, 'captures/dragon/captive.json'); writeFileSync(f, JSON.stringify({ i: D.dragonI, poses })); execFileSync('python', [path.join(import.meta.dirname, 'captive.py'), f], { stdio: 'inherit' });

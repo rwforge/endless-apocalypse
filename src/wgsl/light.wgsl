@@ -45,7 +45,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     if (dot(u.moonC.rgb, vec3f(1.0)) > 1e-4) { add(&A, u.moonC.rgb, u.moon.xyz, tauSky(p, u.moon.xyz, 1.0)); }
     for (var i = 0u; i < u32(u.num.x) && i < 96u; i++) {
       let L = lights[i]; let v = L.p.xyz - p; let r2 = dot(v, v);
-      if (r2 > L.c.w * L.c.w) { continue; }
+      if (r2 > L.c.w * L.c.w || L.p.w < 0.0) { continue; } // below 0: for the land alone
       let r = sqrt(r2); let edge = 1.0 - r / L.c.w;
       let c = L.c.rgb * edge * edge / (r2 + L.p.w * L.p.w);
       if (dot(c, LUM) < 4e-4) { continue; }

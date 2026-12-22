@@ -8,8 +8,8 @@ These win over `PROMPT.md` where they differ.
   overcast above. Towers and the lower deck were built in milestone 1 and dropped.
 - **No violet rings, no sparks on the moon, no holes that open in the sky on cue.** Built in milestones 4 and 5 and dropped: arbitrary, staged.
 - **The dragon stays sealed in the moon** and is never seen whole. Its flight and flare-outs were built and dropped (commit b193f7d): it cheapened the
-  scene, and a creature that breaks free cannot come round again every four minutes. The seal nearly fails once a cycle and mends. It struggles
-  in there, black and blurred, seen only in fragments through small holes; a clear head in a large gap looked silly.
+  scene, and a creature that breaks free cannot come round again every four minutes. The seal nearly fails once a cycle and mends. In
+  there it strains to spread its wings, only ever a silhouette, without a face. Dropped: a head in a large gap (silly), a curled-up body sliding about (a chicken).
 - **The moon sinks** through the whole cycle and sets burning. It never flies off.
 - **Clouds react to the strikes.** The overcast is thick and already open in places; meteors come down through and in front of those wells and
   light their walls.
@@ -22,8 +22,8 @@ These win over `PROMPT.md` where they differ.
 - `src/wgsl/field.wgsl` the overcast, shared by the light volume and the cloud march. `light.wgsl` fills the light volume, `haze.wgsl` sums the
   air, `cloud.wgsl` marches overcast and plumes, `plume.wgsl` is an impact's dust and fire, `resolve.wgsl` upsamples with history.
 - `sparks.wgsl` the sparks round a fire column, `arcs.wgsl` thrown debris, `sky.wgsl` moon, shards and the inside of the gap, `moon.wgsl` the seal's plates.
-- `src/dragon.js` what the moon holds: skeleton and skin, posed from time; `dragon.wgsl` hide and eyes, `dragonput.wgsl` shows it only through the gap.
-  `seal()`, `dragon()`, `fireRain()`, `massive()` and `stones()` in `scene.js` run the climax. `node tools/dragon.mjs <dir> <yaw> <pitch> <roll>` draws silhouettes.
+- `src/dragon.js` what the moon holds: one pose, modelled in radii of the moon's disc; `dragon.wgsl` draws it flat into `tDrag`, `sky.wgsl` puts it behind the holes and
+  throws its shadow on the shell. `strain()`, `seal()`, `dragon()`, `massive()` and `stones()` in `scene.js` run the climax. `node tools/captive.mjs` draws the silhouette.
 - `gen_*.wgsl` make noise, weather and land once at start. `ground.wgsl` draws the land, `scar.wgsl` new craters into a map laid out like the view,
   `gtaa.wgsl` smooths the land, `post.wgsl` is the film curve.
 - `node build.mjs` joins it all into `index.html`, which is the product.
@@ -50,5 +50,6 @@ These win over `PROMPT.md` where they differ.
 - What has a lifetime must have faded before it is dropped (dust 44 s, trails 20 s), and strikes outlive the event that threw them.
 - A scrolling noise phase (`u.n0.y` and the like) may only be multiplied by whole numbers, or it jumps each time the phase wraps.
 - `plume()` in `scene.js` works out the box the march searches from the same towers `plume.wgsl` builds: change both, or dust is cut off flat.
-- After any change to the sleeper's pose, size or `LIES`, run `node tools/plates.mjs`: it lays the fracture pattern over its eye and writes `src/seal.js`
-  and the block in `moon.wgsl` together (`draw` as argument only sketches it; `tools/lies.py` makes the picture). The sparks' `PER` is the 2600 in `render.js`.
+- `src/seal.js` and the block in `moon.wgsl` are written together by `node tools/plates.mjs`: never edit one alone. The sparks' `PER` is the 2600 in `render.js`.
+- `MEET` in `cloud.wgsl` is how many plumes a ray can meet; with too few, fire and dust are missing in box-shaped pieces. Nothing prints it.
+- A light with a negative source radius shines on the land alone (`light.wgsl` skips it).

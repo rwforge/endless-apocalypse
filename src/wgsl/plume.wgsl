@@ -50,7 +50,7 @@ fn plumeAt(p: vec3f, pl: Plume, foot: f32, level: i32) -> vec4f {
     let co = min(wide - length(q3.xz + (c1.zw - 0.5) * 1.7 * smoothstep(0.0, 4.0, y)) + (c1.x - 0.5) * 0.65 + (c2.x - 0.5) * (0.65 + 0.7 * yh), (1.10 - yh) * 1.3 + (c1.w - 0.5) * 1.1 + (c2.w - 0.5) * 0.9) - (1.0 - live) * 0.7;
     if (co > -0.1) { heat = max(heat, (0.30 * smoothstep(-0.04, 0.12, co) + 0.80 * smoothstep(0.10, 0.75, co + (c2.x - 0.5) * 0.5)) * (1.12 - 0.60 * yh * yh) * sqrt(live)); e = max(e, co); }
   }
-  heat += (1.0 - cav) * exp(-y * 0.8) * exp(-age / 10.0) * 1.15 * smoothstep(2.6, 0.4, rho);
+  heat += (1.0 - cav) * exp(-y * 0.8) * exp(-age / 10.0) * 1.15 * smoothstep(2.6, 0.4, rho) + pil * (1.0 - smoothstep(11.0, 18.0, age)) * 0.62 * exp(-y * 1.1) * smoothstep(2.4, 0.5, rho);
   return vec4f(e * R, heat, cav, y);
 }
 fn fireColour(h: f32) -> vec3f { let k = sat(h); return vec3f(1.0, 0.13 + 0.42 * k, 0.020 + 0.17 * k * k); }
@@ -70,7 +70,7 @@ fn trailAt(p: vec3f, pl: Plume, foot: f32) -> vec4f {
   let q = p - pl.a.xyz - pl.c.xyz * pl.b.w; let f = 1.0 / max(R * 3.4, 0.6);
   let n = textureSampleLevel(tNoise, sRep, q * f + vec3f(sd, tau * 0.006, 0.0), log2(max(foot * f * 128.0, 1.0)));
   let m = mix(textureSampleLevel(tNoise, sRep, q * f * 9.7 + sd, log2(max(foot * f * 9.7 * 128.0, 1.0))), textureSampleLevel(tNoise, sRep, q * f * 4.3 + sd, log2(max(foot * f * 4.3 * 128.0, 1.0))), smoothstep(1.0, 7.0, tau)); // the grain grows with the smoke
-  let puff = textureSampleLevel(tNoise, sRep, q * f * 0.31 + sd * 2.0, 0.0); let e = w * (0.42 + 0.75 * puff.z + (n.x - 0.5) * 1.5 * smoothstep(0.4, 3.0, tau) + (m.x - 0.5) * 1.1) - length(r + (n.zwy - 0.5) * R * mix(0.05, 1.1, smoothstep(0.5, 11.0, tau))) - w * 1.5 * smoothstep(5.0, 20.0, tau) - w * smoothstep(TRAIL - 7.0, TRAIL, s) - w * 2.0 * smoothstep(11.0, 14.0, altitude(p));
+  let puff = textureSampleLevel(tNoise, sRep, q * f * 0.31 + sd * 2.0, 0.0); let e = w * (0.42 + 0.75 * puff.z + (n.x - 0.5) * 1.5 * smoothstep(0.4, 3.0, tau) + (m.x - 0.5) * 1.1) - length(r + (n.zwy - 0.5) * R * mix(0.05, 1.1, smoothstep(0.5, 11.0, tau))) - w * 1.5 * smoothstep(5.0, 20.0, tau) - w * smoothstep(TRAIL - 7.0, TRAIL, s) - w * 2.0 * smoothstep(13.0, 16.0, altitude(p));
   if (torn) {
     let k = pow(sat(1.0 - below / reach), 1.35); let wc = R * smoothstep(0.0, 0.8, since) * (0.08 + 1.15 * k) * (1.0 + 0.03 * since); let qs = q - pl.c.xyz * dot(q, pl.c.xyz) * 0.40; // its strands run along the path
     let c1 = textureSampleLevel(tNoise, sRep, qs * f * 1.5 + sd * 3.0, log2(max(foot * f * 1.5 * 128.0, 1.0))); let c2 = textureSampleLevel(tNoise, sRep, qs * f * 5.2 + sd * 5.0, log2(max(foot * f * 5.2 * 128.0, 1.0)));
