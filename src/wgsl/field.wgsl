@@ -41,12 +41,14 @@ fn lobeAt(p: vec3f, alt: f32, foot: f32) -> vec4f {
 }
 fn amp1(w: Wx, n: vec4f, d: f32) -> f32 { return smoothstep(-2.1, -0.9, d) * (n.x * 0.70 + n.z * 0.40 + n.w * 0.40 - 0.59) * AMP1 * clamp(0.95 + 0.8 * w.b.z, 0.62, 1.5); }
 const BASE = 12.9; const CROWN = 23.4;
+// the lowest a cloud may hang: lobed like its sides, and always above BASE, where the search ends and would cut it off flat
+fn floorAt(alt: f32, n: vec4f) -> f32 { return (alt - BASE) * 0.9 - 0.95 + (n.x - 0.5) * 1.1; }
 fn fieldCoarse(p: vec3f, blur: f32) -> f32 { // what light sees: weather and the largest lobes
   let alt = altitude(p);
   if (alt > CROWN || alt < BASE) { return -2.0; }
   let w = wxBlur(p, blur); let d = carve(p, shapeAt(w, alt));
   if (d < -1.8) { return d + 1.6; }
-  return d + amp1(w, lobeAt(p, alt, max(blur, 0.3)), d);
+  let n = lobeAt(p, alt, max(blur, 0.3)); return min(d + amp1(w, n, d), floorAt(alt, n));
 }
 // what the eye sees; foot is the smallest size worth resolving here
 // x: depth into the cloud, y: how wispy this place is, z: 0 where x is only a bound, w: 0 in a crease, 1 on a lobe
@@ -57,7 +59,7 @@ fn fieldFine(p: vec3f, w: Wx, foot: f32) -> vec4f {
   // lobes fade out from 0.9 to 2.1 km off a cloud body, so nothing can start further out than about 1.7
   if (d < -1.8) { return vec4f(d + 1.6, 0.0, 0.0, 1.0); }
   let n = lobeAt(p, alt, foot);
-  var e = d + amp1(w, n, d);
+  var e = min(d + amp1(w, n, d), floorAt(alt, n));
   if (e < -AMP2 * 0.6 - 0.1) { return vec4f(e + AMP2 * 0.6, 0.0, 0.0, 1.0); }
   let wisp = mix(0.34 + 0.62 * smoothstep(0.42, 0.62, n.w), 1.35, veil * (0.35 + 0.65 * smoothstep(0.35, 0.65, n.w)));
   let q = vec3f(p.x, alt, p.z) + (n.zwy - 0.5) * vec3f(0.6, 0.35, 0.6); var cav = 0.35 + 0.65 * smoothstep(0.20, 0.80, n.x);
