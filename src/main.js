@@ -8,7 +8,7 @@ let tierKey = '';
 function pickTier() {
   const name = TIERS[Q.get('tier')] ? Q.get('tier') : TIERS[settings.quality] ? settings.quality : 'high', fast = settings.fps > 36 && TIERS[name].fast, key = name + (fast ? ' fast' : '');
   if (key === tierKey) return false; tierKey = key; tierName = name; tier = fast ? { ...TIERS[name], ...fast } : TIERS[name];
-  if (Q.get('div')) tier = { ...tier, div: +Q.get('div') }; if (Q.get('clouds') === '0') tier = { ...tier, steps: 0 }; return true;
+  if (Q.get('div')) tier = { ...tier, div: +Q.get('div') }; if (Q.get('steps')) tier = { ...tier, steps: min(+Q.get('steps'), 600) }; if (Q.get('clouds') === '0') tier = { ...tier, steps: 0 }; return true;
 }
 let busy = true; // while pipelines are built nothing is drawn, and the last picture stays
 async function rebuild() { busy = true; await buildPasses(); pageW = 0; resize(innerWidth, innerHeight); busy = false; }
@@ -73,6 +73,7 @@ window.__bench = async (t, n = 40) => {
 };
 // strikes nearer than 60 km between two times, for choosing what to look at
 window.__near = (a, b) => { const r = []; for (let t = a; t < b; t += 0.5) { scene(t); for (let i = 0; i < S.nP; i++) { const o = i * 12; if (S.P[o + 6] > 0 && S.P[o + 4] < 0.5 && S.P[o + 2] < 60) r.push([+(t - S.P[o + 4]).toFixed(1), +S.P[o].toFixed(1), +S.P[o + 2].toFixed(1), +S.P[o + 3].toFixed(2)]); } } return r; };
+if (DRIVEN) window.__in = (s) => eval(s); // anything asked from inside the page's own scope: node tools/eval.mjs x "__in('S.nP')"
 // where meteors touch the ground in view between two times: time, place at 3440 x 1440, km off, size of the flash in km
 window.__flashes = (a, b) => { const r = [], seen = new Set(); for (let t = a; t < b; t += 1 / 24) { scene(t); uniforms(t); for (let i = 0; i < S.nM; i++) { const o = i * 12; if (S.M[o + 7] >= 0 || S.M[o + 9] > 0.2 || seen.has(S.M[o + 7])) continue;
   const d = [S.M[o] - UD[UO.cam], S.M[o + 1] - UD[UO.cam + 1], S.M[o + 2] - UD[UO.cam + 2]], k = (n) => d[0] * UD[UO[n]] + d[1] * UD[UO[n] + 1] + d[2] * UD[UO[n] + 2], w = k('cF'), x = k('cR') / (w * UD[UO.cR + 3]), y = k('cU') / (w * UD[UO.cU + 3]);

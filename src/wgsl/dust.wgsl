@@ -9,7 +9,7 @@ fn plumeAt(p: vec3f, pl: Plume, id: u32, foot: f32, level: i32) -> vec4f {
   let h = max(hr, 0.0); let lean = WIND * (0.5 * pl.b.w * age * windy(h)); let q3 = vec3f(p.x - pl.a.x - lean.x, h, p.z - pl.a.z - lean.y) / R;
   let k0 = towers[id * 8u + 6u]; let k1 = towers[id * 8u + 7u]; let out = k0.x; let up = k0.y; let gone = k0.z; let ended = k1.z;
   let rho = length(q3.xz);
-  let lim = max(rho - pl.c.z / R, (hr - pl.c.y + pl.c.x) / R); if (lim > 0.3) { return vec4f(-lim * R, 0.0, 1.0, h / R); } // well outside its box
+  let lim = max(rho - pl.c.z / R, (hr - pl.c.y + pl.c.x) / R); if (lim > 0.3) { return vec4f(-(lim + ended) * R, 0.0, 1.0, h / R); } // well outside its box. As it fades it shrinks by ended, and all distances grow by that: or rays would creep through empty air and run out of steps before the dust behind it
   // separate towers of rolling dust round the strike, unequal in height, with gaps between them
   var e0 = -9.0;
   for (var i = 0; i < 6; i++) {
@@ -23,12 +23,12 @@ fn plumeAt(p: vec3f, pl: Plume, id: u32, foot: f32, level: i32) -> vec4f {
   // the standing column of fire, where there is one: how far it is, so the march looks for it above the dust as well
   let pil = pl.c.w; let Hf = k1.x; // it sinks back as it burns out
   let dc = select(9.0, max(rho - 1.9, h / R - Hf * 1.30), pil > 0.0 && age < 19.0);
-  if (e0 < -1.0 && dc > 0.12) { return vec4f(max(e0 + 0.85, -dc) * R, 0.0, 1.0, h / R); }
+  if (e0 < -1.0 && dc > 0.12) { return vec4f(max(e0 + 0.85 - ended, -dc) * R, 0.0, 1.0, h / R); }
   // the lobes climb with the dust and turn over
   let l = vec3f(q3.x, hr / R, q3.z) * (1.0 - 0.28 * out) - vec3f(0.0, 1.9 * up + age * 0.012, 0.0);
   let n = textureSampleLevel(tNoise, sRep, l * 0.17 + vec3f(sd, sd * 7.0, sd * 3.0), log2(max(foot / R * 0.17 * 128.0, 1.0)));
   var e = e0 + (n.x - 0.52) * 1.05 + (n.w - 0.5) * 0.7; var cav = 0.28 + 0.72 * smoothstep(0.20, 0.80, n.x);
-  if (e < -0.40 && dc > 0.12) { return vec4f(max(e + 0.28, -dc) * R, 0.0, 1.0, h / R); }
+  if (e < -0.40 && dc > 0.12) { return vec4f(max(e + 0.28 - ended, -dc) * R, 0.0, 1.0, h / R); }
   if (level == 0) { return vec4f((e - 0.02 - ended - gone * (0.40 + 0.60 * smoothstep(0.0, 1.5, h / R)) * (0.45 + 2.2 * (1.0 - smoothstep(0.25, 0.75, n.w * 0.6 + 0.2)))) * R, 0.0, 1.0, 0.0); }
   let m = textureSampleLevel(tNoise, sRep, (l + (n.zwy - 0.5) * 0.25) * 0.56 + sd, log2(max(foot / R * 0.56 * 128.0, 1.0)));
   e += (m.x - 0.45) * 0.44; cav *= 0.38 + 0.62 * smoothstep(0.18, 0.78, m.x);
