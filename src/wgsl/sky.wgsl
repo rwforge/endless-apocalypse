@@ -52,7 +52,7 @@ fn moonDisc(rd: vec3f) -> vec4f { // rgb, coverage
       let m3 = textureSampleLevel(tNoise, sRep, vec3f(k * vec2f(3.6, 2.4) + (m2.zw - 0.5) * 0.35 + vec2f(0.0, -t_ * 0.0180), 0.21), 0.0);
       let ep0 = vec2f(k.x, k.y - t_ * 0.022) * 26.0; let ec = floor(ep0); let eh = hash21(ec + 3.0); let ep = fract(ep0) - 0.5 - 0.6 * (vec2f(hash21(ec + 11.0), hash21(ec + 29.0)) - 0.5);
       let smoke = pow(smoothstep(0.22, 0.80, m1.x * 0.45 + m2.w * 0.55), 1.6) * (0.25 + 1.7 * m3.x * m3.x);
-      var ins = mix(vec3f(1.0, 0.070, 0.007), vec3f(1.0, 0.135, 0.015), sat(lamp * 0.8)) * (0.07 + 1.05 * smoke) * exp(-dot(k, k) * 0.35) * (0.34 + 0.22 * sin(t_ * 1.3) + 4.2 * lamp * lamp) * (0.35 + 0.65 * smoothstep(0.0, 0.10, in_)) + vec3f(1.0, 0.24, 0.035) * step(0.80, eh) * exp(-dot(ep, ep) * 130.0) * 0.9;
+      var ins = mix(vec3f(1.0, 0.070, 0.007), vec3f(1.0, 0.135, 0.015), sat(lamp * 0.8)) * (0.07 + 1.05 * smoke) * exp(-dot(k, k) * 0.35) * (0.62 + 0.26 * sin(t_ * 1.3) + 4.0 * lamp * lamp) * (0.35 + 0.65 * smoothstep(0.0, 0.10, in_)) + vec3f(1.0, 0.24, 0.035) * step(0.80, eh) * exp(-dot(ep, ep) * 130.0) * 0.9;
       let fresh = select(0.16 * A.w, 1.7 * exp(-B.z * 5.5) + 0.38 * exp(-B.z * 2.6), B.z > 0.0); ins += vec3f(1.0, 0.09 + 0.30 * min(fresh, 1.3), 0.008 + 0.10 * min(fresh, 1.3)) * 9.0 * fresh * fresh * (0.35 + m3.x); // the burst through a new hole
       let h = held(k, 0.009 + 0.008 * m1.z, 12); let lost = 0.02 + 0.12 * smoothstep(0.45, 0.80, m1.x); ins = ins * (1.0 - h.a * (1.0 - lost)) + h.rgb * (1.0 - lost) * (1.0 + 1.5 * lamp);
       // the shell is thick: its broken side shows on the upper left, lit by what is inside; the edge is hot
@@ -95,10 +95,10 @@ fn sky(rd: vec3f) -> vec4f { // rgb, and how much of it is the moon or its shard
       if (B.z > 0.0) { let to = C.xy / max(sp, 1e-3); let al = -dot(v, to); let len = 0.10 + 0.42 * sp; if (al > 0.0 && al < len) { let l = al / len; let n = textureSampleLevel(tNoise, sRep, vec3f(ks * 3.2 + f32(j) * 0.37, B.z * 0.12), 0.0); let ac = v.x * to.y - v.y * to.x + (n.z - 0.5) * 0.12 * l; let wd = hw * (0.75 - 0.30 * l); c += vec3f(1.0, 0.22, 0.035) * exp(-ac * ac / (wd * wd)) * smoothstep(0.30, 0.72, n.x + 0.4 * (1.0 - l)) * pow(1.0 - l, 1.5) * (0.5 * exp(-B.z * 0.9) + 1.7 * falls * smoothstep(0.96, 1.10, length(ks))); } }
       if (!near(ks, j)) { continue; }
       let pc = piece(ks, j); let q = pc.q; let p = pc.face; let p2 = pc.back;
-      let n3 = textureSampleLevel(tNoise, sRep, vec3f(q * 2.1, 0.2), 0.0);
+      let g3 = (q - SEALS[j]) * vec2f(1.0, C.w) * 2.1 + SEALS[j]; let n3 = textureSampleLevel(tNoise, sRep, vec3f(g3, 0.2), 0.0); // its grain does not narrow with it, or stone turns to wood
       if (p2.i == j) { let cv = smoothstep(0.0, 0.004, p2.e); c = mix(c, vec3f(0.040, 0.008, 0.005) * (0.35 + n3.x) + vec3f(1.0, 0.20, 0.028) * 0.30 * n3.w * n3.w, cv); body = mix(body, 1.0, cv); }
       if (p.i != j) { continue; }
-      let n1 = textureSampleLevel(tNoise, sRep, vec3f(q * 0.62, 0.5), 0.0); let n4 = textureSampleLevel(tNoise, sRep, vec3f(q * 2.1 + vec2f(0.03, -0.04), 0.2), 0.0);
+      let n1 = textureSampleLevel(tNoise, sRep, vec3f(q * 0.62, 0.5), 0.0); let n4 = textureSampleLevel(tNoise, sRep, vec3f(g3 + vec2f(0.03, -0.04), 0.2), 0.0);
       let rock = (0.25 + 0.9 * n3.x) * clamp(0.60 + 3.5 * (n3.x - n4.x), 0.05, 1.9); let vein = pow(sat(1.0 - abs(n1.z - 0.5) * 16.0), 3.0) * n3.w; let glint = pow(sat(1.0 - C.w), 2.0);
       var s = vec3f(0.085, 0.015, 0.008) * rock * (0.45 + 0.8 * C.w + 3.0 * glint) + vec3f(1.0, 0.24, 0.036) * (0.9 * exp(-p.e * 420.0) + 0.5 * vein + 0.6 * falls * exp(-p.e * 80.0));
       let cool = smoothstep(0.0, 0.16, B.z); if (cool < 1.0) { s = mix((crust(q).o + vec3f(1.0, 0.30, 0.055) * 4.5 * smoothstep(0.010, 0.0, p.e)) * u.moonC.w, s, cool); } // it leaves with the crust's own glow and cools on the way

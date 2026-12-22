@@ -242,7 +242,7 @@ function seal(t, tc0) {
     S.shA[o] = k[0] + dx * (d + 0.009 * r) + sh * sin(tc * 47 + i * 1.7); S.shA[o + 1] = k[1] + dy * (d + 0.009 * r) - 0.5 * GFALL * f * f + sh * sin(tc * 39 + i * 2.9);
     S.shA[o + 2] = (hash(i, 8, 140) - 0.5) * 0.10 * r + sh * 3 * sin(tc * 33 + i) + (hash(i, 9, 140) < 0.5 ? -1 : 1) * (3 + 6 * hash(i, 10, 140)) * 1.3 * (1 - exp(-f / 1.3)); S.shA[o + 3] = smooth(-3.2, -0.3, a);
     S.shB[o] = a > -1.7 ? 1 : 0; S.shB[o + 1] = smooth(0, 1, (tc - m0) / 5.5); S.shB[o + 2] = f; S.shB[o + 3] = smooth(m0 + 0.5, m0 + 5.5, tc) * (1 - 0.65 * smooth(m0 + 7, m0 + 20, tc)) * (1 - smooth(196, 232, tc));
-    S.shC[o] = dx * v; S.shC[o + 1] = dy * v - GFALL * f; S.shC[o + 2] = 1 + (0.15 + 0.95 * hash(i, 11, 140) ** 2) * (1 - exp(-f / 0.8)); S.shC[o + 3] = 0.64 + 0.36 * cos(f * (2.6 + 3 * hash(i, 12, 140))); // speed, how much nearer it came, how it tips
+    S.shC[o] = dx * v; S.shC[o + 1] = dy * v - GFALL * f; S.shC[o + 2] = 1 + (0.10 + 0.45 * hash(i, 11, 140) ** 2) * (1 - exp(-f / 0.8)); S.shC[o + 3] = 0.74 + 0.26 * cos(f * (2.6 + 3 * hash(i, 12, 140))); // speed, how much nearer it came, how it tips
     if (held || rank(i)) continue; // one piece of each push is large enough to strike; the rest burn up
     let ft = 6; for (let j = 0; j < 6; j++) ft = sqrt(max(k[1] + dy * flown(i, ft) + (moonEl(t0 + ft) + 7) / 7.5, 0.2) / (0.5 * GFALL)); // when it goes behind the horizon
     const az = (7.5 + 7.5 * (k[0] + dx * flown(i, ft))) * DEG, z = 138 + 16 * hash(i, 7, 131), x = z * tan(az), R = k[3] === 2 ? 4.8 : 2.8 + 0.9 * hash(i, 5, 141);
@@ -277,6 +277,7 @@ function scene(t) {
   const el = moonEl(HOLD_ON ? sealTime(t, tc) : tc), rise = smooth(80, 104, tc), full = smooth(98, 124, tc), low = smooth(-14, -5, el) * mix(1, 0.62, smooth(188, 206, tc)); S.crack = 0.66 * smooth(110, 147, tc) * (1 - smooth(180, 230, tc));
   aim(S.moon, 7.5, el); const mb = rise * low * (1.25 + 0.45 * S.crack), wr = mix(0.80, 0.72, S.crack); put(S.moonC, wr * mb, mix(0.078, 0.120, S.crack) * mb, mix(0.034, 0.024, S.crack) * mb, smooth(84, 91, tc) * (1 + 1.3 * smooth(0, -9, el)) * (1 - smooth(238, 240, tc)));
 
+  { const k = smooth(178, 204, tc); S.moonC[1] = mix(S.moonC[1], S.moonC[0] * 0.20, k); S.moonC[2] = mix(S.moonC[2], S.moonC[0] * 0.095, k); } // setting, its light is paler than its fire: smoke and hills take it as rose, not as red paint
   lerp3(S.amb, hot * 0.8, 0.0105, 0.0062, 0.0100); lerp3(S.bou, hot * 0.8, 0.0150, 0.0052, 0.0050); lerp3(S.hazC, hot * 0.7, 0.030, 0.0100, 0.0065); lerp3(S.sky, hot, 0.050, 0.017, 0.016);
   const gl = hot * 0.55 + after * 0.62 * smooth(-150, -60, b); put(S.glow, 1.0 * gl, 0.140 * gl, 0.020 * gl, gl);
   S.shock.fill(0); S.openB.fill(0); fireRains(t, tc); stones(t); seal(t, tc); dragon(t, tc); opening(0, 7.5, max(el, -8) + mix(-6.2, -0.2, full), mix(7.6, 10.6, full) + 1.0 * smooth(138, 147, tc) * (1 - smooth(172, 184, tc)), mix(2.6, 10.4, full) + 1.2 * smooth(138, 147, tc) * (1 - smooth(172, 184, tc)), smooth(0.16, 0.7, rise) * (1 - smooth(226, 239, tc)), 0.4); wells(); near(t, tc); rain(t, tc); barrage(t, tc); scattered(t, tc); embers(t, tc);

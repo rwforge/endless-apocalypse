@@ -91,11 +91,12 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_inde
     // steps grow with distance; from a third of the way on they also grow enough to reach the end with the steps that are left
     let need = t * max(log(min(tEnd, 330.0) / t), 0.0) / left * 1.35 * smoothstep(0.25, 0.60, fi / f32(CLOUD_STEPS));
     let st0 = max(max(0.035, t * STEP_K) * (1.0 + 0.004 * fi), need);
+    // short strides near a plume, but never so short that the ray would end before the clouds behind it
     let foot = max(t * u.jit.w, st0 * 0.10);
     var fe = vec4f((t - tBase) / 0.85, 0.0, 0.0, 1.0); if (!under) { fe = fieldFine(p, w, foot); } let wide = max(st0 - 0.12, 0.0) * 0.25; var e = fe.x + wide * fe.z; // far off, edges are widened to the step so thin cloud is never skipped
     var pl: Near; pl.i = -1; pnext = 1e6; psize = 1e6; if (pn > 0) { pl = plumesAt(p, t, foot); if (pl.v.x > e) { e = pl.v.x; } else { pl.i = -1; } }
-    if (e <= 0.0) { pe = e; pt = t; fine = 0.3; let jit = 0.80 + 0.40 * fract(rnd + fi * 0.618034); let toNext = max(pnext - t, min(st0 * 0.40, psize) * jit) + 0.002; t += min(select(max(st0 * 0.62, -e * 0.85) * jit, tBase - t + 0.002 + 0.3 * st0 * rnd, under), toNext); continue; }
-    let sq = min(st0, psize); // the stride here, or a flame thinner than it would be passed over, or fade
+    if (e <= 0.0) { pe = e; pt = t; fine = 0.3; let jit = 0.80 + 0.40 * fract(rnd + fi * 0.618034); let toNext = max(pnext - t, min(st0 * 0.40, max(psize, need * 0.8)) * jit) + 0.002; t += min(select(max(st0 * 0.62, -e * 0.85) * jit, tBase - t + 0.002 + 0.3 * st0 * rnd, under), toNext); continue; }
+    let sq = min(st0, max(psize, need * 0.8)); // the stride here, or a flame thinner than it would be passed over, or fade
     if (pe < 0.0) { // just went in: go back to the surface, so every ray starts its light at the same depth
       t = mix(pt, t, sat(pe / (pe - e))) + select(st0, sq, pl.i >= 0) * 0.12 * rnd; pe = 1.0; continue;
     }
@@ -118,7 +119,7 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_inde
           tb = max(plumeAt(p + db * k * 0.5, P, pid[pl.i], 0.2 * R, lv).x, 0.0) * 9.0 / R + max(plumeAt(p + db * k * 1.6, P, pid[pl.i], 0.3 * R, 0).x, 0.0) * 6.0 / R + max(plumeAt(p + db * k * 3.6, P, pid[pl.i], R, -1).x, 0.0) * 7.0 / R; }
         let cav = 0.03 + 1.30 * pl.v.z * pl.v.z * pl.v.z; let dust = select(mix(vec3f(0.56, 0.38, 0.28), vec3f(0.21, 0.195, 0.205), smoothstep(8.0, 32.0, P.b.x)), mix(vec3f(0.15, 0.125, 0.13), vec3f(0.27, 0.23, 0.245), pl.c), trail);
         var S = dust * (mix(litDust(a0, a1, ta, rd, cav), lit(a0, a1, ta * 0.4, rd, 0.6, 0.35 + 0.65 * cav), pl.c) + mix(litFire(b0, b1, tb, rd, cav * 0.85, smoothstep(1.0, 5.5, P.b.x)), lit(b0, b1, tb * 0.4, rd, 0.6, 0.35 + 0.65 * cav), pl.c) + ((u.amb.rgb + u.bou.rgb + u.skyC.rgb * 0.60) * cav + (u.moonC.rgb * 0.16 + u.glow.rgb * 0.020) * cav * cav) * exp(-1.5 * max(e / R, 0.0)));
-        S += fireColour(heat * 0.95) * heat * heat * 26.0 + fireColour(0.1) * heat * 0.9;
+        S += fireColour(heat * 0.95) * heat * heat * 26.0 * mix(1.0, 0.22 + 1.5 * pl.v.z * pl.v.z, 0.75 * smoothstep(3.0, 0.8, pl.v.w)) + fireColour(0.1) * heat * 0.9;
         let hz = textureSampleLevel(tHaze, sCl, q, 0.0);
         L += T * a * (S * hz.a + hz.rgb); ds += T * a * t; ws += T * a; T *= 1.0 - a;
       }
