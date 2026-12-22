@@ -1,23 +1,42 @@
 // ---- start, live loop, and the hooks the capture tool drives
 const T0 = +(Q.get('t') || 0), DRIVEN = Q.has('driven');
-let drawn_n = 0; window.__drawn = () => [drawn_n, performance.now()];
+let drawn_n = 0; const gaps = window.__gaps = []; // ms between frames, for tools/live.mjs
+ window.__drawn = () => [drawn_n, performance.now()];
 const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
+// ---- which tier, and what changes of it at a high frame rate
+let tierKey = '';
+function pickTier() {
+  const name = TIERS[Q.get('tier')] ? Q.get('tier') : TIERS[settings.quality] ? settings.quality : 'high', fast = settings.fps > 36 && TIERS[name].fast, key = name + (fast ? ' fast' : '');
+  if (key === tierKey) return false; tierKey = key; tierName = name; tier = fast ? { ...TIERS[name], ...fast } : TIERS[name];
+  if (Q.get('div')) tier = { ...tier, div: +Q.get('div') }; if (Q.get('clouds') === '0') tier = { ...tier, steps: 0 }; return true;
+}
+let busy = true; // while pipelines are built nothing is drawn, and the last picture stays
+async function rebuild() { busy = true; await buildPasses(); pageW = 0; resize(innerWidth, innerHeight); busy = false; }
+// the graphics device can be lost: a driver reset, an update, another program. Everything on it is made anew, and the scene goes on where it was
+let losses = 0;
+window.__lost = async () => {
+  busy = true; losses++; vram = 0; yard = null;
+  for (let wait = 500; ; wait = min(wait * 2, 15000)) { await new Promise((r) => setTimeout(r, wait)); try { G = {}; await initDevice(); await bake(); await rebuild(); say(''); return; } catch (e) { console.error(e); } }
+};
+window.__lose = () => { device.destroy(); return losses; }; window.__state = () => [tierKey, W, H, CW, CH, losses, busy];
+// ---- the view leans a little after the mouse, if that is switched on; captures never do
+const LEAN = { x: 0, y: 0, tx: 0, ty: 0 };
+addEventListener('mousemove', (e) => { LEAN.tx = e.clientX / innerWidth * 2 - 1; LEAN.ty = e.clientY / innerHeight * 2 - 1; }); document.addEventListener('mouseleave', () => { LEAN.tx = LEAN.ty = 0; });
+function lean(dt) { const on = settings.parallax ? 1 : 0, k = 1 - exp(-dt / 0.45); LEAN.x += (LEAN.tx * on - LEAN.x) * k; LEAN.y += (LEAN.ty * on - LEAN.y) * k; S.leanX = LEAN.x; S.leanY = LEAN.y; }
 async function start() {
   canvas = document.getElementById('c'); ctx = canvas.getContext('webgpu');
-  tierName = Q.get('tier') || settings.quality; tier = TIERS[tierName] || TIERS.high;
-  if (Q.get('div')) tier = { ...tier, div: +Q.get('div') };
-  if (Q.get('clouds') === '0') tier = { ...tier, steps: 0 };
-  await initDevice(); await bake(); await buildPasses(); resize(innerWidth, innerHeight);
+  pickTier(); await initDevice(); await bake(); await rebuild();
   if (DRIVEN) { window.__ready = true; return; }
   // the page clock jumps after a pause: the step is clamped, and the limiter keeps its remainder
-  let last = performance.now(), acc = 0, t = T0, drawn = last;
+  let last = performance.now(), acc = 0, t = T0, drawn = last, seen = settings.dirty;
   const tick = (now) => {
     requestAnimationFrame(tick);
     const dt = min(now - last, 250); last = now; const iv = 1000 / settings.fps; acc += dt;
-    if (settings.paused || acc < iv - 0.05) return;
+    if (settings.paused || busy || acc < iv - 0.05) return;
     acc = acc > 3 * iv ? 0 : acc - iv;
-    t += min(now - drawn, 250) / 1000; drawn = now;
-    if (innerWidth !== W || innerHeight !== H) resize(innerWidth, innerHeight);
+    if (seen !== settings.dirty) { seen = settings.dirty; if (pickTier()) { rebuild(); return; } }
+    if (gaps.length < 8000) gaps.push(now - drawn); const step = min(now - drawn, 250) / 1000; t += step; drawn = now; lean(step);
+    if (innerWidth !== pageW || innerHeight !== pageH) resize(innerWidth, innerHeight);
     draw(t); drawn_n++;
   };
   requestAnimationFrame(tick);
@@ -28,7 +47,7 @@ window.__shot = async (t, warm = 12, fps = 24) => {
   for (let i = warm; i >= 0; i--) { draw(t - i / fps); await queue.onSubmittedWorkDone(); await nextFrame(); }
   return { w: W, h: H, vram: round(vram / 1048576), errors: window.__errors || [] };
 };
-window.__fps = (f) => { settings.fps = f; };
+window.__fps = (f) => { settings.fps = f; settings.dirty++; }; window.__set = (p) => window.wallpaperPropertyListener.applyUserProperties(p);
 window.__next = async (t) => { draw(t); await queue.onSubmittedWorkDone(); await nextFrame(); };
 // tenth percentile of a fixed shader: compare with its record to see whether the GPU was free and at full clock
 let yard;

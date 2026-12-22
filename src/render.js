@@ -22,7 +22,7 @@ async function initDevice() {
   if (!ad) throw new Error('No WebGPU adapter found.');
   hasTS = ad.features.has('timestamp-query');
   device = await ad.requestDevice({ requiredFeatures: hasTS ? ['timestamp-query'] : [], requiredLimits: { maxSampledTexturesPerShaderStage: 16 } });
-  queue = device.queue;
+  queue = device.queue; device.lost.then((i) => { if (window.__lost) window.__lost(i); });
   device.addEventListener('uncapturederror', (e) => { console.error('GPU: ' + e.error.message); (window.__errors ||= []).push(e.error.message); });
   FMT = navigator.gpu.getPreferredCanvasFormat();
   const BU = GPUBufferUsage;
@@ -105,9 +105,10 @@ async function readLand() {
   const h = new Uint16Array(b.getMappedRange()), half = (v) => { const s = v >> 15 ? -1 : 1, x = (v >> 10) & 31, m = v & 1023; return x ? s * Math.pow(2, x - 15) * (1 + m / 1024) : s * m * Math.pow(2, -24); };
   for (let i = 0; i < n * n; i++) LAND[i] = half(h[i * 4]); b.unmap(); b.destroy();
 }
+let pageW = 0, pageH = 0; // the page's size; W and H are the picture's
 function resize(w, h) {
-  if (w === W && h === H) return;
-  W = max(16, w); H = max(16, h); CW = round(W / tier.div); CH = round(H / tier.div);
+  if (w === pageW && h === pageH) return;
+  pageW = w; pageH = h; W = max(16, round(w * tier.scale)); H = max(16, round(h * tier.scale)); CW = round(W / tier.div); CH = round(H / tier.div);
   canvas.width = W; canvas.height = H; ctx.configure({ device, format: FMT, alphaMode: 'opaque' });
   texture('tGround', W, H, HDR, { rt: 1 }); texture('tDist', W, H, 'r32float', { rt: 1 }); texture('depth', W, H, 'depth32float');
   texture('tCloud', CW, CH, HDR); texture('tCDist', CW, CH, HDR); texture('land0', W, H, HDR); texture('land1', W, H, HDR); texture('hist0', W, H, HDR); texture('hist1', W, H, HDR); texture('hdr', W, H, HDR, { rt: 1 });

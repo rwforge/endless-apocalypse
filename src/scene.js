@@ -11,7 +11,7 @@ const S = {
   C: new Float32Array(MAXC * 8), P: new Float32Array(MAXP * 12), T: new Float32Array(MAXP * 32),
   key: new Float32Array(3), keyC: new Float32Array(3), moon: new Float32Array(3), moonR: 7.5 * DEG, moonC: new Float32Array(4),
   amb: new Float32Array(3), bou: new Float32Array(3), hazC: new Float32Array(3), haz: new Float32Array(4), sky: new Float32Array(3), glow: new Float32Array(4),
-  cl: new Float32Array([15, 0.06, 0, 0.30]), lift: new Float32Array([0.0040, 0.0042, 0.0062]), exposure: 1, bloom: 0.10, veil: 0.05, lit: new Float32Array([1, 1, 1]), openA: new Float32Array(12), openB: new Float32Array(12), crack: 0, shock: new Float32Array(12), shA: new Float32Array(LSH * 4), shB: new Float32Array(LSH * 4), shC: new Float32Array(LSH * 4), push: 0, flash: 0, gap: 0,
+  cl: new Float32Array([15, 0.06, 0, 0.30]), lift: new Float32Array([0.0040, 0.0042, 0.0062]), exposure: 1, bloom: 0.10, veil: 0.05, lit: new Float32Array([1, 1, 1]), openA: new Float32Array(12), openB: new Float32Array(12), crack: 0, shock: new Float32Array(12), shA: new Float32Array(LSH * 4), shB: new Float32Array(LSH * 4), shC: new Float32Array(LSH * 4), push: 0, flash: 0, gap: 0, leanX: 0, leanY: 0,
 };
 const put = (a, x, y, z, w) => { a[0] = x; a[1] = y; a[2] = z; if (w !== undefined) a[3] = w; };
 const lerp3 = (a, k, x, y, z) => { a[0] = mix(a[0], x, k); a[1] = mix(a[1], y, k); a[2] = mix(a[2], z, k); };
@@ -267,6 +267,7 @@ function scene(t) {
   S.cx = 2.2 * sin(w * t) + 0.7 * sin(3 * w * t + 1); S.ch = 11.6 + 0.35 * sin(2 * w * t + 2); S.yaw = (1.6 * sin(w * t + 4) + 0.6 * sin(4 * w * t)) * DEG; S.roll = (1.5 * sin(2 * w * t + 0.5) + 0.7 * sin(5 * w * t)) * DEG;
   const up = smooth(74, 132, tc) * (1 - smooth(172, 222, tc)), line = 0.30 + 0.30 * up, ty = tan(37.5 * DEG) * 1440 / 3440;
   S.pitch = -Math.acos(1500 / (1500 + S.ch)) - Math.atan((1 - 2 * line) * ty); if (Q.get('pitch')) S.pitch = +Q.get('pitch') * DEG;
+  if (S.leanX || S.leanY) { S.yaw += S.leanX * 0.8 * DEG; S.pitch -= S.leanY * 0.4 * DEG; S.cx += S.leanX * 0.30; S.ch -= S.leanY * 0.12; } // mouse parallax: a turn of the head and a step aside
   // ---- cold light from above, the same through the whole cycle; the belt adds the warm
   const hot = hotAt(b), after = b < 0 ? smooth(0, -45, b) : 0; HOT = hot;
   aim(S.key, -62, 27); put(S.keyC, 0.037, 0.061, 0.113);
