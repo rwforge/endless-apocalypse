@@ -14,6 +14,8 @@ These win over `PROMPT.md` where they differ.
 - **Clouds react to the strikes.** The overcast is thick and already open in places; meteors come down through and in front of those wells and
   light their walls.
 - **Large, dusty impacts below** are the main spectacle. All dust comes from an impact.
+- **The brightness is right as it is**, also at the four moments where it misses the table in `PROMPT.md` (126, 146, 186 and 226 s).
+- **A plate that has not broken out yet sits tight.** Rattling in its place, it looked loose; the struggle belongs to the dragon.
 - Artistic direction beyond that is ours, aiming at ambient and scenic.
 
 ## Map
@@ -35,7 +37,10 @@ These win over `PROMPT.md` where they differ.
 - `python tools/metrics.py <png> ...` luma as `reference/README.md` defines it.
 - `node tools/set.mjs set` the capture set with its numbers: luma, meteor pace, full lists, the loop's first against last frame.
 - `node tools/rec.mjs <out.mp4> <w>x<h> "<query>" <t0> <t1> <scene seconds a frame>` records; `python tools/cycle.py` reads luma by phase and the
-  flash rules from a recording, `python tools/pops.py` finds what jumps in one frame. Run it after any change to events or lifetimes.
+  flash rules from a recording, `python tools/pops.py` finds what jumps in one frame, `python tools/blink.py`
+  the small things that do, in a full-size recording. Run both after any change to events or lifetimes.
+- `python tools/swim.py captures/<dir> x,y,w,h` how much edges wobble beyond steady flight: bare plain reads 0.14 px, which is the method's own floor.
+- `?steps=400` lets a ray take that many steps: against it one sees what the tier's own number leaves out. `node tools/eval.mjs x "__in('S.nP')"` asks the page anything.
 - `node tools/still.mjs "<query>" <time> <out.png>` holds scene time still: what still changes is sampling noise. `node tools/ab.mjs <rounds> "<times>"
   <folder> ...` compares builds on the shared GPU, interleaved, best time kept; two runs of one build differ by over 10% otherwise.
 - `node tools/live.mjs "<query>" <seconds> [fps]` runs it as a visitor would: frame rate and the longest gaps. `node tools/live.mjs host` changes quality and frame rate, loses the
@@ -57,4 +62,8 @@ These win over `PROMPT.md` where they differ.
 - A line comment put into the middle of a long line removes the code behind it, without an error: `build.mjs` refuses it and exits with 1.
 - A ray that runs out of steps leaves the far clouds out, and what stands behind them shines through. Strides near plumes are held short, but never below a share of `need` (`cloud.wgsl`).
 - History (`resolve.wgsl`, `gtaa.wgsl`) is held to the frame in colour and in coverage separately; together, old light survives at edges as thin dark lines.
+- Nothing in a shader may hang on a strike's place in its list, only on its seed: the list shifts whenever any other strike comes or goes, and all debris turned into other pieces.
+- The land's mesh is coarser than its craters and stays with the view: `surface()` in `ground.wgsl` finds the true ground for each pixel. Without it their rims change shape in every frame.
+- What fades in `dust.wgsl` has to report distances grown by as much (`ended`), or rays creep through empty air and live dust behind it is cut off flat.
+- A meteor that has struck is drawn on with its head underground (`landed()`, place on its path above 0), so that trail and pieces finish their fall. A seed below 0 is a flash, no meteor.
 - A light with a negative source radius shines on the land alone (`light.wgsl` skips it).

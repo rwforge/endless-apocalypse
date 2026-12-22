@@ -90,11 +90,11 @@ Three sources, so that the scene never depends on one spot in the sky:
   then all of it (06), then its shell cracks into glowing plates. It cracks and glows, but never bursts, so that it can rise
   again whole. From its first moment it sinks, slowly at first and faster once its seal has mended. Low down it reddens and dissolves
   into the air from below, until the horizon takes it.
-- **Small ones land too.** Even the tiny embers far off strike the ground that is there, with a spark and a little light. Near strikes throw dark blocks that drag smoke among the burning pieces.
+- **Small ones land too.** Even the tiny embers far off strike the ground that is there, with a round spark and a little light. What trails a meteor falls on after it has struck. Near strikes throw dark blocks that drag smoke among the burning pieces, land and raise a little dust.
 - **Fire rains** are the recurring motif, seven in a cycle: a volley of six to thirteen strikes among many small ones, falling out of the overcast itself,
   which glows from within where they come through and gives them shreds of cloud to drag along. No hole opens for them on cue.
 - **The seal**, once a cycle. Six times between 147 and 168 s, at uneven intervals, what is held inside tries to spread its wings and cannot. It strains
-  against the shell for two seconds, trembling harder and harder; plates rattle in their places and the cracks flare.
+  against the shell for two seconds, trembling harder and harder; the cracks flare, and the plates that will go open by a hair without rattling.
   Then five or so small, uneven plates snap off like the bars of a cage and fly outwards, spinning, with a burst of light through the
   hole, splinters and embers. One piece of each push strikes the horizon, hard, one of them the size of a mountain; the rest burn up. A thin haze hangs in
   the holes. About nine seconds after each push a web of golden threads knits in from the rim and the crust closes behind it. The seams glow on and cool
