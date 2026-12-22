@@ -50,7 +50,7 @@ fn plumeAt(p: vec3f, pl: Plume, foot: f32, level: i32) -> vec4f {
     let co = min(wide - length(q3.xz + (c1.zw - 0.5) * 1.7 * smoothstep(0.0, 4.0, y)) + (c1.x - 0.5) * 0.65 + (c2.x - 0.5) * (0.65 + 0.7 * yh), (1.10 - yh) * 1.3 + (c1.w - 0.5) * 1.1 + (c2.w - 0.5) * 0.9) - (1.0 - live) * 0.7;
     if (co > -0.1) { heat = max(heat, (0.30 * smoothstep(-0.04, 0.12, co) + 0.80 * smoothstep(0.10, 0.75, co + (c2.x - 0.5) * 0.5)) * (1.12 - 0.60 * yh * yh) * sqrt(live)); e = max(e, co); }
   }
-  heat += (1.0 - cav) * exp(-y * 0.8) * exp(-age / 10.0) * 1.15 * smoothstep(2.6, 0.4, rho) + pil * (1.0 - smoothstep(11.0, 18.0, age)) * 0.62 * exp(-y * 1.1) * smoothstep(2.4, 0.5, rho);
+  heat += (1.0 - cav) * exp(-y * 0.8) * exp(-age / 10.0) * 1.15 * smoothstep(2.6, 0.4, rho) + pil * (1.0 - smoothstep(10.0, 18.0, age)) * 0.50 * exp(-y * 0.45) * smoothstep(3.6, 0.9, rho) * (0.35 + 0.85 * cav);
   return vec4f(e * R, heat, cav, y);
 }
 fn fireColour(h: f32) -> vec3f { let k = sat(h); return vec3f(1.0, 0.13 + 0.42 * k, 0.020 + 0.17 * k * k); }

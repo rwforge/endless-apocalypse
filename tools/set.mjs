@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
 import { openPage, ROOT } from './chrome.mjs';
 const name = process.argv[2] || 'set', out = path.join(ROOT, 'captures', name); rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
-const STILLS = [['1_dark-barrage', 33], ['2_near-meteor', 83.4], ['3_moon-and-fire-rain', 116], ['4_seal-breaks', 156.6], ['5_dust', 89], ['6_burnt-land', 208]];
+const STILLS = [['1_dark-barrage', 33], ['2_near-meteor', 83.4], ['3_moon-and-fire-rain', 116], ['4_seal-breaks', 156.55], ['5_dust', 89], ['6_burnt-land', 208]];
 const STRIPS = [['near-meteor', 81.8, 0.4], ['impact', 84, 1.2], ['seal', 155.4, 0.35]], CYCLE = Array.from({ length: 12 }, (_, i) => i * 20 + 6);
 const t0 = Date.now(), pg = await openPage('x', 3440, 1440), py = (...a) => execFileSync('python', a, { cwd: ROOT, encoding: 'utf8' });
 const save = async (f) => writeFileSync(path.join(out, f), await pg.png());

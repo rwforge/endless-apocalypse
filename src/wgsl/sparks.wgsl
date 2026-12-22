@@ -12,7 +12,7 @@ struct V { @builtin(position) pos: vec4f, @location(0) q: vec2f, @location(1) @i
   let c = P.a.xyz + vec3f(cos(an) * r, y, sin(an) * r) - camPos(); let w = max(dot(c, u.cF.xyz), 0.05); let a = vec2f(dot(c, u.cR.xyz), dot(c, u.cU.xyz)) / (u.cU.w * w);
   let px = 2.0 * u.res.w; let w0 = R * (0.004 + 0.013 * pow(h2, 6.0)) / (u.cU.w * w); let ww = max(w0, px * 0.7) * 2.0; let len = ww + vy * u.mstat.z / (u.cU.w * w);
   let q = vec2f(f32(vi & 1u) * 2.0 - 1.0, f32(vi >> 1u) * 2.0 - 1.0); let e = a + q * vec2f(ww, len); o.pos = vec4f(e.x * u.cU.w / u.cR.w, e.y, 0.5, 1.0);
-  o.q = q * 2.0; o.g = vec2f(P.c.w * smoothstep(0.0, 0.08, ph) * (1.0 - ph) * min(w0 / (px * 0.7), 1.0) * (1.0 - smoothstep(16.0, 21.0, age)), h4); o.z = w; return o;
+  o.q = q * 2.0; o.g = vec2f(P.c.w * smoothstep(0.0, 0.08, ph) * (1.0 - ph) * min(w0 / (px * 0.7), 1.0) * (1.0 - smoothstep(12.5, 17.5, age)), h4); o.z = w; return o;
 }
 @fragment fn fs(v: V) -> @location(0) vec4f {
   let gd = textureLoad(tDist, vec2i(v.pos.xy), 0).x; if (gd > 0.0 && gd < v.z) { discard; }
