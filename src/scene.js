@@ -235,7 +235,7 @@ function seal(t, tc0) {
     const d = flown(i, f), v = (flown(i, f + 0.02) - d) / 0.02, sh = STR[2] * r; // it rattles in its place before it goes
     S.shA[o] = k[0] + dx * (d + 0.009 * r) + sh * sin(tc * 47 + i * 1.7); S.shA[o + 1] = k[1] + dy * (d + 0.009 * r) - 0.5 * GFALL * f * f + sh * sin(tc * 39 + i * 2.9);
     S.shA[o + 2] = (hash(i, 8, 140) - 0.5) * 0.10 * r + sh * 3 * sin(tc * 33 + i) + (hash(i, 9, 140) < 0.5 ? -1 : 1) * (3 + 6 * hash(i, 10, 140)) * 1.3 * (1 - exp(-f / 1.3)); S.shA[o + 3] = smooth(-3.2, -0.3, a);
-    S.shB[o] = a > -1.7 ? 1 : 0; S.shB[o + 1] = smooth(0, 1, (tc - m0) / 5.5); S.shB[o + 2] = f; S.shB[o + 3] = smooth(m0 + 0.5, m0 + 5.5, tc) * (1 - smooth(186, 232, tc));
+    S.shB[o] = a > -1.7 ? 1 : 0; S.shB[o + 1] = smooth(0, 1, (tc - m0) / 5.5); S.shB[o + 2] = f; S.shB[o + 3] = smooth(m0 + 0.5, m0 + 5.5, tc) * (1 - 0.65 * smooth(m0 + 7, m0 + 20, tc)) * (1 - smooth(196, 232, tc));
     S.shC[o] = dx * v; S.shC[o + 1] = dy * v - GFALL * f; S.shC[o + 2] = 1 + (0.15 + 0.95 * hash(i, 11, 140) ** 2) * (1 - exp(-f / 0.8)); S.shC[o + 3] = 0.64 + 0.36 * cos(f * (2.6 + 3 * hash(i, 12, 140))); // speed, how much nearer it came, how it tips
     if (held || rank(i)) continue; // one piece of each push is large enough to strike; the rest burn up
     let ft = 6; for (let j = 0; j < 6; j++) ft = sqrt(max(k[1] + dy * flown(i, ft) + (moonEl(t0 + ft) + 7) / 7.5, 0.2) / (0.5 * GFALL)); // when it goes behind the horizon

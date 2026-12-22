@@ -7,7 +7,7 @@ const WIND = vec2f(0.085, 0.024);
 fn windy(h: f32) -> f32 { return h / (1.0 + h / 12.0) * 0.1835; } // 0 on the ground, 1 at ten kilometres
 fn smax(a: f32, b: f32, k: f32) -> f32 { let h = max(k - abs(a - b), 0.0) / k; return max(a, b) + h * h * k * 0.25; }
 // x depth into it (km, negative outside), y heat, z 0 in creases to 1 on lobes, w height above ground in sizes
-// level: 0 the large lobes only, for shadows; 1 the next size; 2 everything
+// level: -1 the bulk without lobes; 0 the large lobes only, both for shadows; 1 the next size; 2 everything
 fn plumeAt(p: vec3f, pl: Plume, foot: f32, level: i32) -> vec4f {
   let R = pl.a.w; let age = pl.b.x; let sd = pl.b.y;
   let hr = altitude(p) - pl.c.x; let h = max(hr, 0.0); let lean = WIND * (0.5 * pl.b.w * age * windy(h)); let q3 = vec3f(p.x - pl.a.x - lean.x, h, p.z - pl.a.z - lean.y) / R;
@@ -25,6 +25,7 @@ fn plumeAt(p: vec3f, pl: Plume, foot: f32, level: i32) -> vec4f {
   }
   let rb = 0.8 + 3.6 * (1.0 - exp(-age / 11.0)); // the surge along the ground
   e0 = smax(e0, (0.34 + 0.16 * out) - length(vec2f(max(rho - rb * 0.72, 0.0) * 0.55, max(h / R, 0.0))), 0.4) - 1.2 * exp(-age / 0.22); // it bursts out of the point of contact
+  if (level < 0) { return vec4f((e0 - 0.12 - 3.2 * smoothstep(30.0, 43.5, age) - gone * 0.5) * R, 0.0, 1.0, 0.0); } // the bulk alone, for shadows it throws on itself
   // the standing column of fire, where there is one: how far it is, so the march looks for it above the dust as well
   let pil = pl.c.w; let Hf = (pl.b.z / R) * (1.0 - exp(-age / 1.6)) * mix(exp(-age / 4.2), 1.0 - 0.86 * smoothstep(5.0, 12.5, age), pil); // it sinks back as it burns out
   let dc = select(9.0, max(rho - 1.9, h / R - Hf * 1.30), pil > 0.0 && age < 19.0);

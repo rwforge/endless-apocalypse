@@ -13,20 +13,22 @@ fn crust(k: vec2f) -> Crust { // the shell's surface at a place on the disc; a s
   let z = sqrt(max(1.0 - m * m, 0.0)); let n = vec3f(k, sqrt(max(1.0 - 0.86 * m * m, 0.0))); // flattened a little towards the rim, or the pattern is squeezed into streaks there
   let s = n * 0.17 + vec3f(0.31, 0.17, 0.5);
   let a = textureSampleLevel(tNoise, sRep, s, 0.0); let b = textureSampleLevel(tNoise, sRep, s * 3.1 + a.zwz * 0.05, 0.0); let d = textureSampleLevel(tNoise, sRep, s * 8.7, 0.0);
-  // rock: dark seas and rough highlands, lit from below right, with embers in its deepest seams that glow and fade slowly
+  // stone that smoulders: broad dark seas in deep red, rough only where the cracks open it; golden points gather in drifts, as in the film at 2:31
   let b2 = textureSampleLevel(tNoise, sRep, (s + vec3f(0.0040, -0.0052, 0.0)) * 3.1 + a.zwz * 0.05, 0.0); let d2 = textureSampleLevel(tNoise, sRep, s * 8.7 + vec3f(0.022, -0.028, 0.0), 0.0);
-  let relief = clamp(0.55 + 3.2 * (b.w - b2.w) + 2.2 * (d.x - d2.x), 0.05, 1.9); let rock = mix(0.35, 1.0, smoothstep(0.40, 0.60, a.w)) * (0.35 + 0.9 * b.x) * relief;
+  let open_ = smoothstep(0.05, 0.50, crack); let relief = mix(1.0, clamp(0.55 + 3.2 * (b.w - b2.w) + 2.2 * (d.x - d2.x), 0.05, 1.9), mix(0.28, 1.0, open_)); let seas = smoothstep(0.34, 0.66, a.w * 0.7 + b.w * 0.3);
+  let rock = mix(0.16, 1.0, seas) * (0.50 + mix(0.35, 0.9, open_) * b.x) * relief;
   let pulse = 0.72 + 0.28 * sin(u.tim.w * 0.6 + a.z * 11.0);
-  let vein = pow(sat(1.0 - abs(b.z - 0.5) * 13.0), 3.0) * smoothstep(0.44, 0.66, a.w * 0.6 + d.w * 0.4) * pulse;
-  let em = textureSampleLevel(tNoise, sRep, s * 14.0 + d.zwz * 0.12, 0.0); let ember = pow(sat(1.0 - abs(em.z - 0.5) * 11.0), 3.0) * smoothstep(0.46, 0.66, d.w) * smoothstep(0.40, 0.65, a.z) * pulse;
+  let em = textureSampleLevel(tNoise, sRep, s * 21.0 + d.zwz * 0.10, 0.0); let em2 = textureSampleLevel(tNoise, sRep, s * 29.0 + 0.37, 0.0); let drift = smoothstep(0.42, 0.72, a.z * 0.55 + b.z * 0.45);
+  let ember = (pow(smoothstep(0.70, 0.98, em.x), 2.2) * 0.8 + pow(smoothstep(0.60, 0.95, em2.w), 2.5) * smoothstep(0.52, 0.75, em.z)) * drift * drift * pulse;
   // the shell breaks into plates that shrink over the fire inside; where it is weakest they are gone first
   let w1 = vor(n * 3.4 + (b.xyz - 0.5) * 0.55 + (d.xyz - 0.5) * 0.22); let w2 = vor(n * 9.0 + 5.0 + (d.xyz - 0.5) * 0.6);
   let weak = sat(crack * 1.55 - 0.55 * w1.y); let wide = weak * (0.05 + 0.25 * weak * smoothstep(0.32, 0.72, a.w));
   let edge = w1.x + (d.x - 0.5) * 0.10; let gap = smoothstep(wide, wide * 0.6 - 0.004, edge) * step(0.01, weak); let chip = smoothstep(0.05 * weak + 0.015, 0.0, w2.x) * smoothstep(0.35, 0.9, weak);
+  let vein = smoothstep(0.055, 0.0, w1.x + (d.x - 0.5) * 0.05) * smoothstep(0.46, 0.70, a.w * 0.5 + b.z * 0.5) * pulse * (1.0 - open_); // the first hairlines, along the plates that will part
   let fire = max(gap, chip * 0.6); let tone = 0.45 + 0.8 * w1.y; let warm_ = smoothstep(wide + 0.16, wide, edge) * weak;
   let limb = pow(1.0 - z, 6.0) * (0.55 + 0.9 * sat(dot(k / max(m, 1e-3), normalize(vec2f(0.55, -0.80))) * 0.8 + 0.35));
   let seethe = 0.16 + 1.25 * d.x * d.x * (0.3 + b.x); // the fire inside is not even
-  var o = vec3f(0.62, 0.090, 0.030) * rock * mix(1.0, 1.7 * tone, crack) + vec3f(1.0, 0.30, 0.08) * (vein * 1.9 * (1.0 - 0.7 * crack) + ember * mix(1.3, 0.4, crack) + limb * mix(9.0, 5.0, crack)) + vec3f(1.0, 0.16, 0.03) * warm_ * 0.9;
+  var o = mix(vec3f(0.66, 0.062, 0.020), vec3f(0.62, 0.090, 0.030), open_) * rock * mix(1.0, 1.7 * tone, crack) + vec3f(1.0, 0.105, 0.026) * 0.065 * (1.0 - open_) * (0.6 + 0.8 * a.x) + vec3f(1.0, 0.30, 0.08) * (vein * 1.3 + ember * mix(1.25, 0.35, open_) + limb * mix(9.0, 5.0, crack)) + vec3f(1.0, 0.16, 0.03) * warm_ * 0.9;
   o = mix(o, vec3f(1.0, 0.24 + 0.12 * d.x, 0.038 + 0.04 * d.x) * (0.9 + 4.2 * crack) * seethe, fire);
   return Crust(o, b, d);
 }
@@ -59,7 +61,7 @@ fn moonDisc(rd: vec3f) -> vec4f { // rgb, coverage
       // mending: a web of molten gold knits in from the rim, and the crust closes behind it
       let gold = vec3f(1.0, 0.24, 0.032); let begun = smoothstep(0.0, 0.04, B.y);
       if (begun > 0.0) { let w1 = vor(vec3f(kr * 12.0 + (b.zw - 0.5) * 1.2, 0.5)).x; let w2 = vor(vec3f(kr * 25.0, 3.5)).x; let grown = B.y * 0.23; let there = smoothstep(grown + 0.004, grown - 0.022, p.hole + (d.x - 0.5) * 0.03) * begun;
-        let knit = max(smoothstep(0.11, 0.015, w1), 0.55 * smoothstep(0.13, 0.02, w2)) * there; ins = ins * (1.0 - 0.6 * there) + gold * 3.4 * knit; o += gold * B.w * (1.6 * smoothstep(0.012, 0.0, abs(p.hole)) + 1.5 * knit); }
+        let knit = max(smoothstep(0.11, 0.015, w1), 0.55 * smoothstep(0.13, 0.02, w2)) * there; ins = ins * (1.0 - 0.6 * there) + gold * 3.4 * knit; let live = B.w * (0.18 + 0.82 * smoothstep(0.40, 0.62, m2.z * 0.6 + m3.w * 0.4)); o += gold * live * (0.7 * smoothstep(0.012, 0.0, abs(p.hole)) + 1.5 * knit); } // healed, only some threads still glow, and wander
       gap_ = open; o = mix(o, ins, open);
     }
   }

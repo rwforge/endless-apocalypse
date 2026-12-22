@@ -88,8 +88,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         if (trail) { ta = max(trailAt(p + da * R * 0.15, P, 0.05).x, 0.0) * 14.0 / R; tb = max(trailAt(p + db * R * 0.15, P, 0.05).x, 0.0) * 14.0 / R; }
         else if (T > 0.12) { // the first sample sees the lobes next to it, the second only the mass
           let lv = select(0, 1, T > 0.55);
-          ta = max(plumeAt(p + da * k * 0.5, P, 0.2 * R, lv).x, 0.0) * 9.0 / R + max(plumeAt(p + da * k * 1.6, P, 0.3 * R, 0).x, 0.0) * 6.0 / R;
-          tb = max(plumeAt(p + db * k * 0.5, P, 0.2 * R, lv).x, 0.0) * 9.0 / R + max(plumeAt(p + db * k * 1.6, P, 0.3 * R, 0).x, 0.0) * 6.0 / R; }
+          ta = max(plumeAt(p + da * k * 0.5, P, 0.2 * R, lv).x, 0.0) * 9.0 / R + max(plumeAt(p + da * k * 1.6, P, 0.3 * R, 0).x, 0.0) * 6.0 / R + (max(plumeAt(p + da * k * 3.4, P, R, -1).x, 0.0) + max(plumeAt(p + da * k * 6.2, P, R, -1).x, 0.0)) * 4.5 / R; // the last two: is its own mass in the way?
+          tb = max(plumeAt(p + db * k * 0.5, P, 0.2 * R, lv).x, 0.0) * 9.0 / R + max(plumeAt(p + db * k * 1.6, P, 0.3 * R, 0).x, 0.0) * 6.0 / R + max(plumeAt(p + db * k * 3.6, P, R, -1).x, 0.0) * 7.0 / R; }
         let cav = 0.03 + 1.30 * pl.v.z * pl.v.z * pl.v.z; let dust = select(mix(vec3f(0.56, 0.38, 0.28), vec3f(0.24, 0.19, 0.18), smoothstep(8.0, 34.0, P.b.x)), mix(vec3f(0.15, 0.125, 0.13), vec3f(0.47, 0.42, 0.44), pl.c), trail);
         var S = dust * (mix(litDust(a0, a1, ta, rd, cav), lit(a0, a1, ta * 0.4, rd, 0.6, 0.35 + 0.65 * cav), pl.c) + mix(litDust(b0, b1, tb, rd, cav * 0.75), lit(b0, b1, tb * 0.4, rd, 0.6, 0.35 + 0.65 * cav), pl.c) + (u.amb.rgb + u.bou.rgb) * cav * exp(-1.5 * max(e / R, 0.0)));
         S += fireColour(heat * 0.95) * heat * heat * 26.0 + fireColour(0.1) * heat * 0.9;
