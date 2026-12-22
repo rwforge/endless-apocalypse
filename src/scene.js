@@ -45,7 +45,7 @@ function plume(x, z, R, age, seed, h0, pil) {
   if (!inFrame(x, z, x, z, R * 7)) return;
   if (S.nP >= MAXP) { DROP[4]++; return; } const o = S.nP++ * 12, a = S.P; a[o] = x; a[o + 1] = yAt(h0, x, z); a[o + 2] = z; a[o + 3] = R; a[o + 4] = age; a[o + 5] = seed; a[o + 6] = mix(1.5 * R, min(6.5 + 7 * R, 26), pil); a[o + 7] = 0.75 + 0.5 * seed; a[o + 8] = h0; a[o + 11] = pil; // [7]: how much of the wind it takes
   // six towers of rolling dust, unequal, with gaps between them, and all else that depends on age alone: dust.wgsl reads it from here
-  const w = (S.nP - 1) * 32, T = S.T, quick = 1 + 0.9 * pil, out = 1 - exp(-age * quick / 9), up = (1 - exp(-age * quick / 7)) * (1 + age * 0.010), low = pil * (1 - smooth(8, 18, age)); let top = 0; // low: while a column burns its dust stays a skirt round the foot, or it would hide it
+  const w = (S.nP - 1) * 32, T = S.T, quick = 1 + 0.9 * pil, out = 1 - exp(-age * quick / 9), up = (1 - exp(-age * quick / 7)) * (1 + age * 0.010), low = pil * (1 - smooth(14, 24, age)); let top = 0; // low: while a column burns its dust stays a skirt round the foot, or it would hide it
   for (let i = 0; i < 6; i++) {
     const s1 = mod(seed * 13.7 + i * 0.381, 1), s2 = mod(seed * 7.3 + i * 0.617, 1), an = i * 2.4 + seed * 6.28, far = 0.25 + (0.45 + 2 * s1) * out, tall = (0.9 + 1.7 * s2 * s2) * (1.25 - 0.55 * s1) * up * (1 - 0.82 * low), r = (0.34 + (0.46 + 0.50 * s2) * out) * (1 - 0.45 * low);
     T[w + i * 4] = cos(an) * far; T[w + i * 4 + 1] = tall; T[w + i * 4 + 2] = sin(an) * far; T[w + i * 4 + 3] = r; top = max(top, tall + 1.18 * r);
