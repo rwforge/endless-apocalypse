@@ -73,6 +73,10 @@ window.__bench = async (t, n = 40) => {
 };
 // strikes nearer than 60 km between two times, for choosing what to look at
 window.__near = (a, b) => { const r = []; for (let t = a; t < b; t += 0.5) { scene(t); for (let i = 0; i < S.nP; i++) { const o = i * 12; if (S.P[o + 6] > 0 && S.P[o + 4] < 0.5 && S.P[o + 2] < 60) r.push([+(t - S.P[o + 4]).toFixed(1), +S.P[o].toFixed(1), +S.P[o + 2].toFixed(1), +S.P[o + 3].toFixed(2)]); } } return r; };
+// where meteors touch the ground in view between two times: time, place at 3440 x 1440, km off, size of the flash in km
+window.__flashes = (a, b) => { const r = [], seen = new Set(); for (let t = a; t < b; t += 1 / 24) { scene(t); uniforms(t); for (let i = 0; i < S.nM; i++) { const o = i * 12; if (S.M[o + 7] >= 0 || S.M[o + 9] > 0.2 || seen.has(S.M[o + 7])) continue;
+  const d = [S.M[o] - UD[UO.cam], S.M[o + 1] - UD[UO.cam + 1], S.M[o + 2] - UD[UO.cam + 2]], k = (n) => d[0] * UD[UO[n]] + d[1] * UD[UO[n] + 1] + d[2] * UD[UO[n] + 2], w = k('cF'), x = k('cR') / (w * UD[UO.cR + 3]), y = k('cU') / (w * UD[UO.cU + 3]);
+  if (w > 1 && abs(x) < 1 && abs(y) < 1) { seen.add(S.M[o + 7]); r.push([t.toFixed(2), round((x * 0.5 + 0.5) * 3440), round((0.5 - y * 0.5) * 1440), round(S.M[o + 2]), S.M[o + 3].toFixed(3)].join(' ')); } } } return r.join(' | '); };
 // the most of everything at once over a cycle, and what found its list full
 window.__count = () => { DROP.fill(0); const m = [0, 0, 0, 0, 0]; for (let t = 0; t < 240; t += 0.25) { scene(t); [S.nL, S.nM, S.nH, S.nC, S.nP].forEach((v, i) => { m[i] = max(m[i], v); }); }
   return 'most at once (turned away): ' + ['lights', 'meteors', 'wells', 'craters', 'dust and trails'].map((n, i) => n + ' ' + m[i] + ' of ' + [MAXL, MAXM, MAXH, MAXC, MAXP][i] + ' (' + DROP[i] + ')').join(', '); };

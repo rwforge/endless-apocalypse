@@ -170,7 +170,7 @@ function draw(t) {
   r = e.beginRenderPass({ colorAttachments: [att(G.hdr)], timestampWrites: tsw(5) });
   r.setBindGroup(0, commonBG); r.setPipeline(P.compose.pipe); r.setBindGroup(1, bindGroup(P.compose, 'c' + a, { tCl: cl, tLandC: land })); r.draw(3);
   if (S.nM) { r.setPipeline(P.meteor.pipe); r.setBindGroup(1, bindGroup(P.meteor, 'm' + a, { tCl: cl })); r.draw(4, S.nM); }
-  if (S.nP) { r.setPipeline(P.arcs.pipe); r.setBindGroup(1, bindGroup(P.arcs, 'e' + a, { tCl: cl })); r.draw(26, S.nP * 30);
+  if (S.nP) { r.setPipeline(P.arcs.pipe); r.setBindGroup(1, bindGroup(P.arcs, 'e' + a, { tCl: cl })); r.draw(26, S.nP * 38); /* PER in arcs.wgsl */
     r.setPipeline(P.sparks.pipe); r.setBindGroup(1, bindGroup(P.sparks, 's' + a, { tCl: cl })); for (let i = 0; i < S.nP; i++) if (S.P[i * 12 + 6] > 0 && S.P[i * 12 + 11] > 0.02) r.draw(4, 2600, 0, i * 2600); }
   r.end();
   const nb = tier.bloom;

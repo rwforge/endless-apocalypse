@@ -42,7 +42,7 @@ function smoke(x, y, z, R, age, seed, dx, dy, dz, speed, left, bare) { // bare: 
   if (!inFrame(x, z, x - dx * 26, z - dz * 26, R * 2.1 + 0.09 * age)) return;
   if (S.nP >= MAXP) { DROP[4]++; return; } const o = S.nP++ * 12, a = S.P; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = R; a[o + 4] = age; a[o + 5] = seed; a[o + 6] = bare ? -2 : -1; a[o + 7] = left; a[o + 8] = dx; a[o + 9] = dy; a[o + 10] = dz; a[o + 11] = speed; }
 function plume(x, z, R, age, seed, h0, pil) {
-  if (!inFrame(x, z, x, z, R * 7)) return;
+  if (!inFrame(x, z, x, z, max(R * 7, age < 13 ? sqrt(R) * age : 0))) return; // as far as its debris flies
   if (S.nP >= MAXP) { DROP[4]++; return; } const o = S.nP++ * 12, a = S.P; a[o] = x; a[o + 1] = yAt(h0, x, z); a[o + 2] = z; a[o + 3] = R; a[o + 4] = age; a[o + 5] = seed; a[o + 6] = mix(1.5 * R, min(6.5 + 7 * R, 26), pil); a[o + 7] = 0.75 + 0.5 * seed; a[o + 8] = h0; a[o + 11] = pil; // [7]: how much of the wind it takes
   // six towers of rolling dust, unequal, with gaps between them, and all else that depends on age alone: dust.wgsl reads it from here
   const w = (S.nP - 1) * 32, T = S.T, quick = 1 + 0.9 * pil, out = 1 - exp(-age * quick / 9), up = (1 - exp(-age * quick / 7)) * (1 + age * 0.010), low = pil * (1 - smooth(14, 24, age)); let top = 0; // low: while a column burns its dust stays a skirt round the foot, or it would hide it
@@ -80,16 +80,19 @@ function strike(x, z, R, age, seed, dx, dy, dz, speed, reach = 62) { // reach: h
   for (let i = 0; i < 5; i++) { const px = x + (i % 3 - 1) * (i > 2 ? 4.6 : 2.4) * (0.6 + R), pz = zNow + (i === 1 ? 0 : i > 2 ? -2.6 : 2.4), h = landAt(px, pz), c = h + 0.7 * (abs(landAt(px + 1, pz) - landAt(px - 1, pz)) + abs(landAt(px, pz + 1) - landAt(px, pz - 1))) + (i === 1 ? -0.1 : 0); if (c < best) { best = c; h0 = h; bx = px; bz = pz; } }
   x = bx; zNow = bz;
   const far = mix(1, 1.8, smooth(85, 130, z)); // smoke of the far ones is drawn wider, or it is lost in the haze
+  const rad = (z < 62 ? 0.17 : 0.075) * R + 0.02, len = z < 62 ? 3 + 5.5 * R : 3.2 + 4.5 * R;
   if (age < 0) { // falling
     const s = -age * speed, px = x - dx * s, py = yAt(h0 + 0.1, x, zNow) - dy * s, pz = zNow - dz * s, alt = py + (px * px + pz * pz) / 3024;
     if (alt > 46) return;
-    const rad = (z < 62 ? 0.17 : 0.075) * R + 0.02, fade = smooth(46, 34, alt), len = z < 62 ? 3 + 5.5 * R : 3.2 + 4.5 * R;
+    const fade = smooth(46, 34, alt);
     meteor(px, py, pz, rad, dx, dy, dz, len, 30 * fade, age + 60, seed, -s, speed);
     if (z < reach && R > 0.6) smoke(px, py, pz, R * far, 0, seed, dx, dy, dz, speed, s);
     const I = 38 * R * R * fade;
     if (z < 70 || R > 0.8) light(px, py, pz, 0.7 + 0.5 * R, I, I * 0.33, I * 0.10, 16 + 16 * R);
     return;
   }
+  landed(x, yAt(h0 + 0.1, x, zNow), zNow, rad, dx, dy, dz, len, 30, age, seed, speed, 60);
+  if (age < 1.3) meteor(x, yAt(h0 + 0.1 + rad, x, zNow), zNow, rad * (1.4 + 3.0 * (1 - exp(-age / 0.14))), 0, -1, 0, 0.1 * rad, 28 * exp(-age / 0.26) * smooth(1.3, 0.8, age), age, -0.01 - seed, 0, 0); // the flash as it touches the ground, until the dust bursts out
   // under the rain some of the larger ones raise a column of fire that stands for a quarter of a minute
   const pil = z > 42 && x > -0.36 * z && R > 0.60 && mod(seed * 5.3, 1) < 0.8 ? smooth(0.25, 0.7, HOLD_ON ? HOT : hotAt(beltAt(mod(S.tc - age, CYCLE)))) : 0;
   // the flash builds, spreads and dies down over about ten seconds
@@ -154,8 +157,10 @@ function scattered(t, tc0) { // between the barrages single small ones raise dus
     const z = clamp(b - 40 + 60 * hash(id, SEED, 103), 105, 190), u = (hash(id, SEED, 104) * 2 - 1) * (0.55 + 0.45 * hash(id, SEED, 105)); strike(u * z * 0.85 + 6, z, 0.42 + 0.22 * hash(id, SEED, 106), t - ts, hash(id, SEED, 107), -0.305, -0.952, 0, z * 0.13, 0);
   }
 }
+// a meteor that has struck: its head flies on underground, where nobody sees it, until its trail and all that fell behind it have come down as well
+function landed(x, y, z, rad, dx, dy, dz, len, bright, since, seed, speed, tm = 0) { const s = since * speed; if (s < len * 1.02) meteor(x + dx * s, y + dy * s, z + dz * s, rad, dx, dy, dz, len, bright, since + tm, seed, s + 1e-4, speed); }
 function touch(x, h, z, r, since, seed, lights) { // a small one strikes: a spark on the ground that spreads and dies, and a little light round it
-  const k = exp(-since / 0.42) * smooth(1.8, 1.2, since); meteor(x, yAt(h + 0.05, x, z), z, r * (1.5 + 2.2 * (1 - exp(-since / 0.25))), 0, -1, 0, r * 5, 20 * k, since, seed, 0, 0);
+  const k = exp(-since / 0.42) * smooth(1.8, 1.2, since); meteor(x, yAt(h + 0.05, x, z), z, r * (1.5 + 2.2 * (1 - exp(-since / 0.25))), 0, -1, 0, r * 0.1, 20 * k, since, -0.01 - seed, 0, 0);
   const g = 15 * k * (1 - exp(-since / 0.16)); if (lights && g > 0.3) light(x, yAt(h + 0.9, x, z), z, 2.4, g, g * 0.33, g * 0.09, 22);
 }
 function embers(t, tc0) { // tiny ones, far away, always falling into the belt
@@ -165,8 +170,8 @@ function embers(t, tc0) { // tiny ones, far away, always falling into the belt
     const z = b > 60 ? clamp(b - 40 + 60 * hash(id, SEED, 71), 105, 190) : b > -60 ? 60 + 120 * hash(id, SEED, 71) : 185;
     if (hash(id, SEED, 72) > settings.activity * (b > 60 ? mix(0.22, 0.8, smooth(200, 90, b)) : b > -60 ? 1 : 0.25)) continue;
     const u = (hash(id, SEED, 73) * 2 - 1) * (0.55 + 0.45 * hash(id, SEED, 74)), x = u * z * 0.85 + 6, v = 1.5 + 1.4 * hash(id, SEED, 75), az = -0.32, n1 = 1 / sqrt(1 + az * az), r = z * (0.00045 + 0.00055 * hash(id, SEED, 76));
-    const T = (15 - 0.8) / v, gx = x + az * v * T, h0 = landAt(gx, z - SPEED * age), alt = 15 - v * age - h0 * min(age / T, 1), since = age - T;
-    if (since >= 0) { if (since < 1.8) touch(gx, h0, z - SPEED * age, r, since, hash(id, SEED, 77), b > 75 && hash(id, SEED, 79) < 0.5); continue; }
+    const T = (15 - 0.8) / v, gx = x + az * v * T, h0 = landAt(gx, z - SPEED * age), alt = 15 - v * age + (h0 - 0.8) * min(age / T, 1), since = age - T;
+    if (since >= 0) { if (since < 1.8) { touch(gx, h0, z - SPEED * age, r, since, hash(id, SEED, 77), b > 75 && hash(id, SEED, 79) < 0.5); landed(gx, yAt(h0, gx, z), z - SPEED * age, r, az * n1, -n1, 0, r * 13, 16, since, hash(id, SEED, 77), v / n1, T); } continue; }
     const k2 = smooth(0, 1.2, age);
     meteor(x + az * v * age, yAt(alt, x, z), z - SPEED * age, r, az * n1, -n1, 0, r * 13, 16 * k2, age, hash(id, SEED, 77), 0, v);
   }
@@ -181,8 +186,8 @@ function fireRain(t, t0, id, x0, z0, count) {
     const heat = smooth(0, 6, a) * (1 - smooth(13, 24, a)), I = 150 * heat; light(x + 2, yAt(17, x, z), z, 5, I, I * 0.25, I * 0.05, 30);
     for (let k = 0; k < 26; k++) { // small ones among them
       const age = a - 4 - 0.55 * k; if (age < 0 || age > 8) continue;
-      const h = hash(id * 64 + k, SEED, 89), v = 8 + 3 * h, alt = 44 - v * age, u = hash(id * 64 + k, SEED, 90) * TAU, r = 10 * sqrt(hash(id * 64 + k, SEED, 91)); const T = 43.2 / v, px = x + r * cos(u) - 0.24 * v * min(age, T) + 6, pz = z + r * sin(u); if (age > T) { if (age < T + 1.8) touch(px, landAt(px, pz), pz, z * (0.0005 + 0.0004 * h), age - T, h, false); continue; }
-      meteor(px, yAt(alt, x, z), z + r * sin(u), z * (0.0006 + 0.0005 * h), -0.233, -0.972, 0, 2.2, 18 * smooth(0, 0.6, age), age, h, 0, v);
+      const h = hash(id * 64 + k, SEED, 89), v = 8 + 3 * h, alt = 44 - v * age, u = hash(id * 64 + k, SEED, 90) * TAU, r = 10 * sqrt(hash(id * 64 + k, SEED, 91)); const T = 43.2 / v, px = x + r * cos(u) - 0.24 * v * min(age, T) + 6, pz = z + r * sin(u); if (age > T) { if (age < T + 1.8) { const g = landAt(px, pz); touch(px, g, pz, z * (0.0005 + 0.0004 * h), age - T, h, false); landed(px, yAt(g, px, pz), pz, z * (0.0006 + 0.0005 * h), -0.233, -0.972, 0, 2.2, 18, age - T, h, v, T); } continue; }
+      meteor(px, yAt(alt + (landAt(px, pz) - 0.8) * smooth(T - 0.8, T, age), x, z), z + r * sin(u), z * (0.0006 + 0.0005 * h), -0.233, -0.972, 0, 2.2, 18 * smooth(0, 0.6, age), age, h, 0, v);
     }
   }
   for (let k = 0; k < count; k++) {
@@ -208,8 +213,9 @@ function stones(t) {
   const per = HOLD_ON ? 60 : CYCLE, off = HOLD_ON ? 140 : 0; if (HOLD_ON && (S.tc < 130 || S.tc > 180)) return;
   for (let c = floor(t / per), j = c + 1; j > c - 4; j--) for (let i = 0; i < STONES.length; i++) {
     const q = STONES[i], id = slotId(j, 1) * 16 + i, age = t - (j * per + q[0] - off + 3 * hash(id, SEED, 121)), x = q[1] + 12 * (hash(id, SEED, 122) - 0.5), R = q[3], sd = hash(id, SEED, 123); if (age > 150 || age < -16) continue;
-    if (age >= 0) { massive(x, q[2], R, age, sd); continue; }
-    const z = q[2] - SPEED * age, h0 = landAt(x, z), v = 1.7, s = -age * v, dx = -0.28, dy = -0.96, px = x - dx * s, py = yAt(h0 + 0.2, x, z) - dy * s, f = smooth(-16, -11, age), I = 620 * R / 4.6 * f;
+    const z = q[2] - SPEED * age, h0 = landAt(x, z), v = 1.7, dx = -0.28, dy = -0.96;
+    if (age >= 0) { massive(x, q[2], R, age, sd); landed(x, yAt(h0 + 0.2, x, z), z, 0.26 * R, dx, dy, 0, 3.4 * R, 26, age, sd, v, 60 - age * 0.7); if (age < 20) smoke(x, yAt(h0 + 0.2, x, z), z, 0.62 * R, age, sd, dx, dy, 0, 1.9, 0, true); continue; }
+    const s = -age * v, px = x - dx * s, py = yAt(h0 + 0.2, x, z) - dy * s, f = smooth(-16, -11, age), I = 620 * R / 4.6 * f;
     meteor(px, py, z, 0.26 * R, dx, dy, 0, 3.4 * R, 26 * f, age * 0.3 + 60, sd, 0, v); smoke(px, py, z, 0.62 * R, 0, sd, dx, dy, 0, 1.9, s, true); light(px, py, z, 1.1 * R, I, I * 0.33, I * 0.09, 20 + 14 * R);
   }
 }
@@ -238,9 +244,9 @@ function seal(t, tc0) {
   for (let i = 0; i < LS; i++) {
     const k = SHARD[i], t0 = looseAt(i), m0 = mendAt(k[3]), a = tc - t0, o = i * 4, f = max(a, 0), r = smooth(-1.7, -0.1, a), l = sqrt(k[0] * k[0] + k[1] * k[1]) || 1, big = 1 / (1 + 12 * l * l);
     let dx = k[0] / l + (hash(i, 6, 140) - 0.5) * (0.9 + 3 * big), dy = k[1] / l + (hash(i, 7, 140) - 0.42) * (0.9 + 3 * big); const m = sqrt(dx * dx + dy * dy) || 1; dx /= m; dy /= m;
-    const d = flown(i, f), v = (flown(i, f + 0.02) - d) / 0.02, sh = STR[2] * r; // it rattles in its place before it goes
-    S.shA[o] = k[0] + dx * (d + 0.009 * r) + sh * sin(tc * 47 + i * 1.7); S.shA[o + 1] = k[1] + dy * (d + 0.009 * r) - 0.5 * GFALL * f * f + sh * sin(tc * 39 + i * 2.9);
-    S.shA[o + 2] = (hash(i, 8, 140) - 0.5) * 0.10 * r + sh * 3 * sin(tc * 33 + i) + (hash(i, 9, 140) < 0.5 ? -1 : 1) * (3 + 6 * hash(i, 10, 140)) * 1.3 * (1 - exp(-f / 1.3)); S.shA[o + 3] = smooth(-3.2, -0.3, a);
+    const d = flown(i, f), v = (flown(i, f + 0.02) - d) / 0.02, sh = a < 0 ? 0.0016 * smooth(-0.45, 0, a) : 0, lift = r * r; // wedged in stone, it works loose by a hair, and trembles only in the last moment before it goes
+    S.shA[o] = k[0] + dx * (d + 0.005 * lift) + sh * sin(tc * 47 + i * 1.7); S.shA[o + 1] = k[1] + dy * (d + 0.005 * lift) - 0.5 * GFALL * f * f + sh * sin(tc * 39 + i * 2.9);
+    S.shA[o + 2] = (hash(i, 8, 140) - 0.5) * 0.045 * lift + sh * 2 * sin(tc * 33 + i) + (hash(i, 9, 140) < 0.5 ? -1 : 1) * (3 + 6 * hash(i, 10, 140)) * 1.3 * (1 - exp(-f / 1.3)); S.shA[o + 3] = smooth(-3.2, -0.3, a);
     S.shB[o] = a > -1.7 ? 1 : 0; S.shB[o + 1] = smooth(0, 1, (tc - m0) / 5.5); S.shB[o + 2] = f; S.shB[o + 3] = smooth(m0 + 0.5, m0 + 5.5, tc) * (1 - 0.65 * smooth(m0 + 7, m0 + 20, tc)) * (1 - smooth(196, 232, tc));
     S.shC[o] = dx * v; S.shC[o + 1] = dy * v - GFALL * f; S.shC[o + 2] = 1 + (0.10 + 0.45 * hash(i, 11, 140) ** 2) * (1 - exp(-f / 0.8)); S.shC[o + 3] = 0.74 + 0.26 * cos(f * (2.6 + 3 * hash(i, 12, 140))); // speed, how much nearer it came, how it tips
     if (held || rank(i)) continue; // one piece of each push is large enough to strike; the rest burn up
