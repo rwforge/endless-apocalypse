@@ -7,12 +7,9 @@ fn vor(p: vec3f) -> vec3f { // distance to the nearest edge between plates, plat
   } } }
   return vec3f(d2 - d1, id, d1);
 }
-fn moonDisc(rd: vec3f) -> vec4f { // rgb, coverage
-  let r = u.moon.w; let c = dot(rd, u.moon.xyz); let crack = u.mstat.x;
-  if (c < cos(r * 1.05) || u.moonC.w <= 0.0) { return vec4f(0.0); }
-  let e1 = normalize(cross(vec3f(0.0, 1.0, 0.0), u.moon.xyz)); let e2 = cross(u.moon.xyz, e1);
-  let k = vec2f(dot(rd, e1), dot(rd, e2)) / sin(r); let m = length(k);
-  let cov = 1.0 - smoothstep(0.992, 1.004, m); if (cov <= 0.0) { return vec4f(0.0); }
+struct Crust { o: vec3f, b: vec4f, d: vec4f }
+fn crust(k: vec2f) -> Crust { // the shell's surface at a place on the disc; a shard keeps it when it breaks out
+  let m = min(length(k), 0.999); let crack = u.mstat.x;
   let z = sqrt(max(1.0 - m * m, 0.0)); let n = vec3f(k, z);
   let s = n * 0.17 + vec3f(0.31, 0.17, 0.5);
   let a = textureSampleLevel(tNoise, sRep, s, 0.0); let b = textureSampleLevel(tNoise, sRep, s * 3.1 + a.zwz * 0.05, 0.0); let d = textureSampleLevel(tNoise, sRep, s * 8.7, 0.0);
@@ -31,6 +28,15 @@ fn moonDisc(rd: vec3f) -> vec4f { // rgb, coverage
   let seethe = 0.16 + 1.25 * d.x * d.x * (0.3 + b.x); // the fire inside is not even
   var o = vec3f(0.62, 0.090, 0.030) * rock * mix(1.0, 1.7 * tone, crack) + vec3f(1.0, 0.30, 0.08) * (vein * 1.9 * (1.0 - 0.7 * crack) + ember * mix(1.3, 0.4, crack) + limb * mix(9.0, 5.0, crack)) + vec3f(1.0, 0.16, 0.03) * warm_ * 0.9;
   o = mix(o, vec3f(1.0, 0.24 + 0.12 * d.x, 0.038 + 0.04 * d.x) * (0.9 + 4.2 * crack) * seethe, fire);
+  return Crust(o, b, d);
+}
+fn moonDisc(rd: vec3f) -> vec4f { // rgb, coverage
+  let r = u.moon.w; let c = dot(rd, u.moon.xyz);
+  if (c < cos(r * 1.05) || u.moonC.w <= 0.0) { return vec4f(0.0); }
+  let e1 = normalize(cross(vec3f(0.0, 1.0, 0.0), u.moon.xyz)); let e2 = cross(u.moon.xyz, e1);
+  let k = vec2f(dot(rd, e1), dot(rd, e2)) / sin(r); let m = length(k);
+  let cov = 1.0 - smoothstep(0.992, 1.004, m); if (cov <= 0.0) { return vec4f(0.0); }
+  let cr = crust(k); var o = cr.o; let b = cr.b; let d = cr.d;
   // the seal: a plate's outline burns through before it goes; then one looks inside
   let kr = rough(k); let p = plate(kr); var gap_ = 0.0;
   if (p.i < LOOSE) {
@@ -41,11 +47,11 @@ fn moonDisc(rd: vec3f) -> vec4f { // rgb, coverage
       let murk = textureSampleLevel(tNoise, sRep, vec3f(k * 0.42, 0.13 + u.tim.w * 0.0021), 0.0);
       let m2_ = textureSampleLevel(tNoise, sRep, vec3f(k * 1.35 + vec2f(0.0, -u.tim.w * 0.0060), 0.7), 0.0); // smoke that rises slowly, and sparks in it
       let ec = floor(vec2f(k.x, k.y - u.tim.w * 0.022) * 26.0); let eh = hash21(ec + 3.0); let ep = fract(vec2f(k.x, k.y - u.tim.w * 0.022) * 26.0) - 0.5 - 0.6 * (vec2f(hash21(ec + 11.0), hash21(ec + 29.0)) - 0.5); let ember_ = vec3f(1.0, 0.24, 0.035) * step(0.80, eh) * exp(-dot(ep, ep) * 130.0) * (0.5 + 0.5 * sin(u.tim.w * 2.3 + eh * 40.0)) * 1.1;
-      var ins = vec3f(1.0, 0.070, 0.007) * (0.012 + exp(-dot(k, k) * 1.7) * (0.040 + 1.25 * pow(smoothstep(0.28, 0.80, murk.x * 0.55 + m2_.w * 0.45), 2.0))) * (0.62 + 0.9 * u.mstat.y) * (0.30 + 0.70 * smoothstep(0.0, 0.050, in_)) + ember_ + vec3f(1.0, 0.25, 0.040) * (1.9 * exp(-in_ * 210.0) + 0.10 * exp(-in_ * 40.0));
+      var ins = vec3f(1.0, 0.070, 0.007) * (0.012 + exp(-dot(k, k) * 1.7) * (0.035 + 0.80 * pow(smoothstep(0.30, 0.82, murk.x * 0.45 + m2_.w * 0.55), 2.4))) * (0.62 + 0.9 * u.mstat.y) * (0.30 + 0.70 * smoothstep(0.0, 0.050, in_)) + ember_ + vec3f(1.0, 0.25, 0.040) * (1.9 * exp(-in_ * 210.0) + 0.10 * exp(-in_ * 40.0));
       let wall = 1.0 - openAt(plate(rough(k + vec2f(-0.017, 0.022)))); ins = mix(ins, vec3f(0.085, 0.017, 0.009) * (0.3 + 1.2 * d.x) + vec3f(1.0, 0.22, 0.034) * 0.5 * exp(-in_ * 70.0), wall * 0.9);
       // mending: golden threads knit across from the edges, and the crust closes behind them
       let c = SEALS[p.i]; let v = kr - c; let x = atan2(v.y, v.x) / 6.2831853 * 8.0 + (b.z - 0.5) * 2.0; let t1 = abs(fract(x) - 0.5) / 8.0 * 6.2831853 * length(v); let t2 = abs(fract(p.e / (hw * 0.30) + (b.w - 0.5) * 1.1) - 0.5) * hw * 0.30;
-      let grown = sat(B.y * 1.9) * hw * 1.05; let there = smoothstep(grown, grown - 0.012, p.e) * step(0.001, B.y); let knit = max(smoothstep(0.0046, 0.0010, t1), 0.75 * smoothstep(0.0036, 0.0008, t2)) * there; let front_ = exp(-abs(p.e - grown) * 120.0) * step(0.001, B.y) * (1.0 - smoothstep(0.80, 1.0, B.y));
+      let grown = sat(B.y * 1.9) * hw * 1.05; let begun = smoothstep(0.0, 0.04, B.y); let there = smoothstep(grown, grown - 0.012, p.e) * begun; let knit = max(smoothstep(0.0046, 0.0010, t1), 0.75 * smoothstep(0.0036, 0.0008, t2)) * there; let front_ = exp(-abs(p.e - grown) * 120.0) * begun * (1.0 - smoothstep(0.80, 1.0, B.y));
       let gold = vec3f(1.0, 0.47, 0.13); ins += gold * (2.3 * knit + 1.5 * front_);
       gap_ = open; o = mix(o + gold * B.w * (2.0 * smoothstep(0.0085, 0.001, p.e) + 0.30 * knit), ins, open);
     }
@@ -94,7 +100,8 @@ fn sky(rd: vec3f) -> vec4f { // rgb, and how much of it is the moon or its shard
       if (p.i != j) { continue; }
       let n1 = textureSampleLevel(tNoise, sRep, vec3f(q * 0.62, 0.5), 0.0); let n2 = textureSampleLevel(tNoise, sRep, vec3f(q * 0.62 + vec2f(0.012, -0.016), 0.5), 0.0); let n4 = textureSampleLevel(tNoise, sRep, vec3f(q * 2.1 + vec2f(0.03, -0.04), 0.2), 0.0);
       let rock = (0.25 + 0.9 * n3.x) * clamp(0.55 + 5.0 * (n1.w - n2.w) + 3.0 * (n3.x - n4.x), 0.05, 1.9); let vein = pow(sat(1.0 - abs(n1.z - 0.5) * 16.0), 3.0) * n3.w;
-      let s = vec3f(0.17, 0.029, 0.013) * rock * (0.5 + 0.7 * tip) + vec3f(1.0, 0.25, 0.040) * (2.0 * exp(-p.e * 320.0) + 1.1 * vein + 0.5 * hot * exp(-p.e * 60.0));
+      var s = vec3f(0.17, 0.029, 0.013) * rock * (0.5 + 0.7 * tip) + vec3f(1.0, 0.25, 0.040) * (2.0 * exp(-p.e * 320.0) + 1.1 * vein + 0.5 * hot * exp(-p.e * 60.0));
+      let cool = smoothstep(0.0, 2.2, B.z); if (cool < 1.0) { s = mix((crust(q).o + vec3f(1.0, 0.30, 0.055) * 4.5 * smoothstep(0.014, 0.0, p.e)) * u.moonC.w, s, cool); } // it leaves with the crust's own glow and cools on the way
       let cv = smoothstep(0.0, 0.004, p.e); c = mix(c, s, cv); body = mix(body, 1.0, cv);
     }
   }
