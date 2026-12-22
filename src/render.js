@@ -121,7 +121,8 @@ function basis(prev) {
   const cy = cos(S.yaw), sy = sin(S.yaw), cp = cos(S.pitch), sp = sin(S.pitch), cr = cos(S.roll), sr = sin(S.roll);
   const fx = sy * cp, fy = sp, fz = cy * cp, rx = cy, rz = -sy;
   const ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx; // forward x right
-  const tx = tan(S.hfov * 0.5 * DEG) * min(1, (W / H) / (3440 / 1440)), ty = tx * H / W; S.tx = tx;
+  const tx = tan(S.hfov * 0.5 * DEG) * min((W / H) / (3440 / 1440), 1.5), ty = tx * H / W; // the height of the view is the same on every screen; wider ones see further to the sides
+  S.tx = tx;
   set4('cF', fx, fy, fz, 0); set4('cR', rx * cr + ux * sr, uy * sr, rz * cr + uz * sr, tx); set4('cU', ux * cr - rx * sr, uy * cr, uz * cr - rz * sr, ty);
   set4('cam', S.cx, S.ch, 0, 0);
 }
