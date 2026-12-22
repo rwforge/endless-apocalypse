@@ -10,7 +10,7 @@ const quads = (first, across, along, closed) => { // triangles for a grid of row
 function ring(cx, cy, cz, tx, ty, tz, ra, rb, sides, k) {
   let sx = tz, sy = 0, sz = -tx, l = sqrt(sx * sx + sz * sz); if (l < 0.05) { sx = 1; sz = 0; l = 1; } sx /= l; sz /= l; // sideways
   const ux = ty * sz - tz * sy, uy = tz * sx - tx * sz, uz = tx * sy - ty * sx;
-  for (let j = 0; j < sides; j++) { const a = j / sides * TAU, c = cos(a) * ra, s = sin(a) * rb; const e = cos(a), f = sin(a); dvn(cx + sx * c + ux * s, cy + sy * c + uy * s, cz + sz * c + uz * s, k, sx * e + ux * f, sy * e + uy * f, sz * e + uz * f); }
+  for (let j = 0; j < sides; j++) { const a = j / sides * TAU + PI / 2, c = cos(a) * ra, s = sin(a) * rb; const e = cos(a), f = sin(a); dvn(cx + sx * c + ux * s, cy + sy * c + uy * s, cz + sz * c + uz * s, k === 0 ? 0.02 + 0.44 * j / sides : k, sx * e + ux * f, sy * e + uy * f, sz * e + uz * f); }
 }
 // a cone bent like a horn: from a point, along d, curling by b
 function horn(x, y, z, dx, dy, dz, bx, by, bz, len, r, k) {
@@ -42,7 +42,7 @@ function skin(i, na, nb) { // between two fingers: hollow at the edge, and torn
   quads(f, nb, na, false);
 }
 // p: phase of the beat, 0 wings level going up; amp: 0 gliding, 1 a full beat; t: seconds, for the slow curl of neck and tail
-function dragonPose(p, amp, t, look, open = 1, rear = 0) { // open: 0 wings furled above it, 1 spread. rear: 1 upright, neck arched, looking down over its chest
+function dragonPose(p, amp, t, look, open = 1, rear = 0, eyes = 1) { // open: 0 wings furled above it, 1 spread. rear: 1 upright, neck arched, looking down over its chest
   dn = 0; const heave = -0.045 * amp * sin(p - 0.5);
   // spine: the body answers the wings, the tail follows late
   for (let i = 0; i < SPN; i++) { const z = mix(SZ0, SZ1, i / (SPN - 1)), back = max(-0.15 - z, 0), fore = max(z - 0.28, 0); SPZ[i] = z - fore * (0.10 + 1.5 * fore) * rear; SPX[i] = back * 0.24 * sin(t * 0.62 + z * 2.9) + fore * 0.30 * look; SPY[i] = bodyAt(z, 2) + heave * (1 - 1.1 * fore) + back * (0.10 * amp * sin(p - 0.9 + z * 1.9) - 0.05 + 0.10 * sin(t * 0.5 + z * 2.6)) - 0.05 * back * back + 0.25 * fore * amp * 0.12 * sin(p + 0.6) + rear * fore * (0.95 - 3.4 * fore); }
@@ -55,10 +55,12 @@ function dragonPose(p, amp, t, look, open = 1, rear = 0) { // open: 0 wings furl
     if (dBuild) dragonI.push(a, a + 1, a + 2, a, a + 2, a + 3, a, a + 3, a + 4, a, a + 4, a + 5, a, a + 6, a + 3, a, a + 3, a + 7); }
   // head: skull, open jaw, a crown of horns swept back
   hX = SPX[SPN - 1]; hY = SPY[SPN - 1]; hCy = cos(look * 0.45); hSy = sin(look * 0.45); const dip = mix(-0.20, -1.35, rear) + 0.05 * sin(t * 0.4); hCd = cos(dip); hSd = sin(dip); hZ = SPZ[SPN - 1];
-  const HEAD = dragonHead; f = dn; for (let i = 0; i < HEAD.length; i++) { const h = HEAD[i]; for (let j = 0; j < 8; j++) { const a = j / 8 * TAU; hpn(cos(a) * h[1], h[3] + sin(a) * h[2], h[0], 0, cos(a), sin(a)); } } quads(f, 8, HEAD.length, true);
+  const HEAD = dragonHead; f = dn; for (let i = 0; i < HEAD.length; i++) { const h = HEAD[i]; for (let j = 0; j < 8; j++) { const a = j / 8 * TAU + PI / 2; hpn(cos(a) * h[1], h[3] + sin(a) * h[2], h[0], 0.02 + 0.44 * j / 8, cos(a), sin(a)); } } quads(f, 8, HEAD.length, true);
   const gape = 0.10 + 0.34 * smooth(-0.2, 0.9, sin(t * 0.45 + 1)); f = dn; for (let i = 0; i < 7; i++) { const s = i / 6, z = 0.030 + 0.158 * s * cos(gape), r = 0.034 * (1 - s) + 0.011 * s * (1.4 - s); for (let j = 0; j < 6; j++) { const a = j / 6 * TAU; hpn(cos(a) * r, -0.024 - 0.158 * s * sin(gape) - 0.010 * sin(s * PI) + sin(a) * r * 0.62, z, 0, cos(a), sin(a)); } } quads(f, 6, 7, true);
   for (let m = -1; m < 2; m += 2) { hornAt(m * 0.030, 0.036, 0.028, m * 0.22, 0.42, -0.95, 0, 0.18, 0.05, 0.235, 0.0150); hornAt(m * 0.043, 0.012, 0.018, m * 0.42, 0.12, -0.90, 0, 0.14, 0, 0.145, 0.0110); hornAt(m * 0.040, -0.016, 0.030, m * 0.50, -0.22, -0.80, 0, 0.06, 0, 0.090, 0.0085); hornAt(m * 0.022, 0.028, 0.080, m * 0.18, 0.70, -0.55, 0, 0, 0, 0.055, 0.0070); }
   hornAt(0, 0.004, 0.165, 0, 0.75, -0.45, 0, 0, 0, 0.040, 0.0065);
+  // eyes: almonds that open and close, drawn by the shader; a hard brow over each
+  dEye = dn; for (let m = -1; m < 2; m += 2) { f = dn; for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) { const e = i / 3 - 1, v = j / 1.5 - 1, w = mix(0.056, 0.043, i / 6), id = hp(m * (w + 0.002 - 0.004 * v), 0.017 + 0.006 * e * -1 + 0.0165 * v * (1 - 0.92 * e * e) * eyes, 0.066 + 0.030 * e, 3); dragonN[id * 4] = e; dragonN[id * 4 + 1] = v; dragonN[id * 4 + 2] = 0; } quads(f, 4, 7, false); }
   // legs trail, claws open
   const hipI = floor((-0.22 - SZ0) / (SZ1 - SZ0) * (SPN - 1)), armI = floor((0.20 - SZ0) / (SZ1 - SZ0) * (SPN - 1)), sw = 0.03 * amp * sin(p - 1.4);
   for (let m = -1; m < 2; m += 2) {
@@ -84,6 +86,7 @@ function dragonPose(p, amp, t, look, open = 1, rear = 0) { // open: 0 wings furl
   }
   dBuild = false; return dn;
 }
+let dEye = 0; // the first vertex of the eyes: two grids of 28
 const BODY_K = 0.72;
 const BLADE = [[-0.05, 0, 0], [0.030, 0.046, 0], [0.085, 0.020, 0], [0.175, 0, 0.006], [0.085, -0.020, 0], [0.030, -0.046, 0], [0.030, 0, 0.034], [0.030, 0, -0.026]];
 const dragonHead = [[-0.02, 0.036, 0.038, 0], [0.02, 0.050, 0.047, 0.004], [0.055, 0.051, 0.045, 0.006], [0.090, 0.038, 0.033, 0.004], [0.125, 0.027, 0.022, -0.002], [0.165, 0.023, 0.018, -0.004], [0.200, 0.017, 0.013, -0.008], [0.214, 0.004, 0.004, -0.012]];

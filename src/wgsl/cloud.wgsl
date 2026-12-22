@@ -12,18 +12,17 @@ fn litDust(m: vec4f, v: vec4f, tau: f32, rd: vec3f, cav: f32) -> vec3f {
   return m.rgb * (m.w * ph * exp(-tau) * 1.7 * mix(1.0, cav, 0.35) + (0.40 * exp(-0.75 * tau) + 0.055 * exp(-0.08 * tau)) * cav);
 }
 // the plumes a ray can meet, with where it enters and leaves their surroundings
-var<private> pn: i32 = 0; var<private> pid: array<u32, 12>; var<private> p0: array<f32, 12>; var<private> p1: array<f32, 12>;
+var<private> pn: i32 = 0; var<private> pid: array<u32, 16>; var<private> p0: array<f32, 16>; var<private> p1: array<f32, 16>;
 fn gather(ro: vec3f, rd: vec3f, tEnd: f32) {
   let hd = length(rd.xz); let d = rd.xz / max(hd, 1e-4);
-  for (var i = 0u; i < u32(u.veil.z) && i < 128u; i++) {
+  for (var i = 0u; i < u32(u.veil.z) && i < 176u; i++) {
     let P = plumes[i]; let R = P.a.w;
-    if (P.b.z < -2.5) { continue; } // the dragon's fire is drawn elsewhere
     if (P.b.z < 0.0) { // trail: nearest points of the ray and its line
       let w0 = P.a.xyz - ro; let b = -dot(rd, P.c.xyz); let den = max(1.0 - b * b, 1e-3); let dq = dot(rd, w0); let e = -dot(P.c.xyz, w0);
       let s = clamp((b * dq - e) / den, 0.0, TRAIL); let c = P.a.xyz - P.c.xyz * s; let tc = dot(rd, c - ro); let wmax = R * 2.0 + 0.05;
       if (tc < 0.5 || distance(ro + rd * tc, c) > wmax) { continue; }
       let hl = wmax / sqrt(den) * 1.2; let t1 = min(tc + hl, tEnd); if (tc - hl >= t1) { continue; }
-      if (pn < 12) { pid[pn] = i; p0[pn] = max(tc - hl, 0.1); p1[pn] = t1; pn++; } continue;
+      if (pn < 16) { pid[pn] = i; p0[pn] = max(tc - hl, 0.1); p1[pn] = t1; pn++; } continue;
     }
     let B = P.c.z; let o = P.a.xz - ro.xz;
     let m = dot(o, d); let k = B * B - (dot(o, o) - m * m); if (k <= 0.0) { continue; }
@@ -31,7 +30,7 @@ fn gather(ro: vec3f, rd: vec3f, tEnd: f32) {
     // above the cap or under the ground all the way: not met
     let a0 = altitude(ro + rd * t0); let a1 = altitude(ro + rd * t1); let top = P.c.y;
     if (min(a0, a1) > top) { continue; }
-    if (pn < 12) { pid[pn] = i; p0[pn] = t0; p1[pn] = t1; pn++; }
+    if (pn < 16) { pid[pn] = i; p0[pn] = t0; p1[pn] = t1; pn++; }
   }
 }
 struct Near { v: vec4f, i: i32, c: f32 }
@@ -89,7 +88,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
           ta = max(plumeAt(p + da * k * 0.5, P, 0.2 * R, lv).x, 0.0) * 9.0 / R + max(plumeAt(p + da * k * 1.6, P, 0.3 * R, 0).x, 0.0) * 6.0 / R;
           tb = max(plumeAt(p + db * k * 0.5, P, 0.2 * R, lv).x, 0.0) * 9.0 / R + max(plumeAt(p + db * k * 1.6, P, 0.3 * R, 0).x, 0.0) * 6.0 / R; }
         let cav = 0.03 + 1.30 * pl.v.z * pl.v.z * pl.v.z; let dust = select(mix(vec3f(0.56, 0.38, 0.28), vec3f(0.24, 0.19, 0.18), smoothstep(8.0, 34.0, P.b.x)), mix(vec3f(0.15, 0.125, 0.13), vec3f(0.62, 0.58, 0.62), pl.c), trail);
-        var S = dust * (litDust(a0, a1, ta, rd, cav) + litDust(b0, b1, tb, rd, cav * 0.75) + (u.amb.rgb + u.bou.rgb) * cav * exp(-1.5 * max(e / R, 0.0)));
+        var S = dust * (mix(litDust(a0, a1, ta, rd, cav), lit(a0, a1, ta * 0.4, rd, 0.6, 0.35 + 0.65 * cav), pl.c) + mix(litDust(b0, b1, tb, rd, cav * 0.75), lit(b0, b1, tb * 0.4, rd, 0.6, 0.35 + 0.65 * cav), pl.c) + (u.amb.rgb + u.bou.rgb) * cav * exp(-1.5 * max(e / R, 0.0)));
         S += fireColour(heat * 0.95) * heat * heat * 26.0 + fireColour(0.1) * heat * 0.9;
         let hz = textureSampleLevel(tHaze, sCl, q, 0.0);
         L += T * a * (S * hz.a + hz.rgb); ds += T * a * t; ws += T * a; T *= 1.0 - a;

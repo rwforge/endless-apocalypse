@@ -1,7 +1,7 @@
 // ---- the scene: everything on screen from scene time and seed. Writes into fixed arrays, allocates nothing.
 const LOOP = Q.get('loop') === '1', SEED = +(Q.get('seed') || 7) | 0;
 const CYCLE = 240, SPEED = 0.4, LAP = CYCLE * SPEED; // s, km/s, km flown in a cycle
-const MAXL = 96, MAXM = 512, MAXH = 8, MAXC = 256, MAXP = 128; // cloud.wgsl, light.wgsl and ground.wgsl loop to the same limits
+const MAXL = 96, MAXM = 512, MAXH = 8, MAXC = 256, MAXP = 176; // cloud.wgsl, light.wgsl and ground.wgsl loop to the same limits
 const DROP = [0, 0, 0, 0, 0]; // what found its list full: anything above 0 shows as things popping in and out (tools/set.mjs prints it)
 const S = {
   flown: 0, cx: 0, ch: 12, yaw: 0, pitch: 0, roll: 0, hfov: 75, tx: 0.7674, tc: 0, belt: 0,
@@ -10,7 +10,7 @@ const S = {
   C: new Float32Array(MAXC * 8), P: new Float32Array(MAXP * 12),
   key: new Float32Array(3), keyC: new Float32Array(3), moon: new Float32Array(3), moonR: 7.5 * DEG, moonC: new Float32Array(4),
   amb: new Float32Array(3), bou: new Float32Array(3), hazC: new Float32Array(3), haz: new Float32Array(4), sky: new Float32Array(3), glow: new Float32Array(4),
-  cl: new Float32Array([15, 0.06, 0, 0.30]), lift: new Float32Array([0.0040, 0.0042, 0.0062]), exposure: 1, bloom: 0.10, veil: 0.05, lit: new Float32Array([1, 1, 1]), openA: new Float32Array(12), openB: new Float32Array(12), crack: 0, tear: new Float32Array(12), shock: new Float32Array(12), flare: new Float32Array(4), flareAge: 0, flareSeed: 0, burst: 0,
+  cl: new Float32Array([15, 0.06, 0, 0.30]), lift: new Float32Array([0.0040, 0.0042, 0.0062]), exposure: 1, bloom: 0.10, veil: 0.05, lit: new Float32Array([1, 1, 1]), openA: new Float32Array(12), openB: new Float32Array(12), crack: 0, shock: new Float32Array(12), shA: new Float32Array(28), shB: new Float32Array(28), gap: 0,
 };
 const put = (a, x, y, z, w) => { a[0] = x; a[1] = y; a[2] = z; if (w !== undefined) a[3] = w; };
 const lerp3 = (a, k, x, y, z) => { a[0] = mix(a[0], x, k); a[1] = mix(a[1], y, k); a[2] = mix(a[2], z, k); };
@@ -37,7 +37,7 @@ function inFrame(x0, z0, x1, z1, r) {
   const a0 = (x0 - S.cx) * c - z0 * s, b0 = (x0 - S.cx) * s + z0 * c, a1 = (x1 - S.cx) * c - z1 * s, b1 = (x1 - S.cx) * s + z1 * c;
   return max(b0, b1) > -r && min(a0 - k * b0, a1 - k * b1) * n < r && min(-a0 - k * b0, -a1 - k * b1) * n < r;
 }
-function smoke(x, y, z, R, age, seed, dx, dy, dz, speed, left, bare) { // bare: came through a hole, so it drags no cloud along // left: km still to go to the ground
+function smoke(x, y, z, R, age, seed, dx, dy, dz, speed, left, bare) { // bare: drags no cloud along; left: km still to go to the ground
   if (!inFrame(x, z, x - dx * 26, z - dz * 26, R * 2.1)) return;
   if (S.nP >= MAXP) { DROP[4]++; return; } const o = S.nP++ * 12, a = S.P; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = R; a[o + 4] = age; a[o + 5] = seed; a[o + 6] = bare ? -2 : -1; a[o + 7] = left; a[o + 8] = dx; a[o + 9] = dy; a[o + 10] = dz; a[o + 11] = speed; }
 function plume(x, z, R, age, seed, h0, pil) {
@@ -65,9 +65,8 @@ const slotId = (k, perCycle) => LOOP ? mod(k, perCycle) : k;
 
 // ---- strikes. Each stream cuts time into slots; a slot's hash says whether something falls in it, where and how large.
 // All positions are taken at the moment of impact and drift towards us with the flight after it.
-function strike(x, z, R, age, seed, dx, dy, dz, speed, bare) {
+function strike(x, z, R, age, seed, dx, dy, dz, speed, reach = 62) { // reach: how far off it still gets a trail of smoke
   let zNow = z - SPEED * age;
-  if (!bare) { const ti = mod(S.tc - age, CYCLE); bare = HOLD_ON ? S.tc > 130 && S.tc < 180 : ti > 128 && ti < 199; } // while the overcast is torn wide open there is little cloud to drag along
   if (zNow < -20 || zNow > 260) return;
   // of five places close together the lowest and flattest: strikes land in valleys and on plains, not on the edge of a mountain
   let h0 = 0, best = 1e9, bx = x, bz = zNow;
@@ -78,7 +77,7 @@ function strike(x, z, R, age, seed, dx, dy, dz, speed, bare) {
     if (alt > 46) return;
     const rad = (z < 62 ? 0.17 : 0.075) * R + 0.02, fade = smooth(46, 34, alt), len = z < 62 ? 3 + 5.5 * R : 3.2 + 4.5 * R;
     meteor(px, py, pz, rad, dx, dy, dz, len, 30 * fade, age + 60, seed, -s, speed);
-    if (z < 62 && R > 0.6) smoke(px, py, pz, R, 0, seed, dx, dy, dz, speed, s, bare);
+    if (z < reach && R > 0.6) smoke(px, py, pz, R, 0, seed, dx, dy, dz, speed, s);
     const I = 38 * R * R * fade;
     if (z < 70 || R > 0.8) light(px, py, pz, 0.7 + 0.5 * R, I, I * 0.33, I * 0.10, 16 + 16 * R);
     return;
@@ -91,7 +90,7 @@ function strike(x, z, R, age, seed, dx, dy, dz, speed, bare) {
   if (sum > 0.5) { const hl = h0 + 0.5 + ((z > 95 ? 1.3 : 3.2) + 4.5 * pil) * R * (1 - exp(-age / mix(5, 2, pil))), k = 1 - exp(-age / 0.45);
     light(x, yAt(hl, x, zNow), zNow, mix(0.7 + 0.5 * R, 1.2 + 2.2 * R, k), sum, I * (0.37 - 0.18 * min(age / 5, 1)) + last * 0.33, I * (0.095 - 0.062 * min(age / 5, 1)) + last * 0.10, mix(16 + 16 * R, (34 + 24 * R) * (z > 95 ? 0.80 : 1), k)); }
   if (age < 44 && zNow > 5) plume(x, zNow, R, age, seed, h0, pil);
-  if (age < 20 && z < 62 && R > 0.6) smoke(x, yAt(h0 + 0.1, x, zNow), zNow, R, age, seed, dx, dy, dz, speed, 0, bare);
+  if (age < 20 && z < reach && R > 0.6) smoke(x, yAt(h0 + 0.1, x, zNow), zNow, R, age, seed, dx, dy, dz, speed, 0);
   if (zNow > 6 && zNow < 200) crater(x, zNow, R * 0.62, age, seed);
 }
 function rain(t, tc0) { // the belt's steady rain: a slot a second
@@ -152,94 +151,83 @@ function embers(t, tc0) { // tiny ones, far away, always falling into the belt
 }
 // an opening through the overcast as seen from here: direction, half width and height in degrees, how far open
 function opening(i, az, el, w, h, on, seed) { const o = i * 4, a = S.openA, b = S.openB; a[o] = cos(az * DEG); a[o + 1] = sin(az * DEG); a[o + 2] = sin(el * DEG); a[o + 3] = seed; b[o] = w * DEG; b[o + 1] = h * DEG; b[o + 2] = on; b[o + 3] = seed * 3.1; }
-// ---- tears: the overcast glows red from above, burns open, a volley comes through, and it closes again
-const TEARS = [[86, -25, 104], [103, 32, 98], [118, -18, 92]]; // s into the cycle, km across, km ahead
-function tear(t, t0, id, slot, x0, z0) { // slot: its place in the lists, fixed for its whole life
-  const a = t - t0, life = 27; if (a < 0 || a > 275) return;
-  const x = x0 + 14 * (hash(id, SEED, 82) - 0.5), z = z0 - SPEED * a;
-  if (a < life) {
-    const heat = smooth(0, 5.5, a) * (1 - smooth(15, life, a)), o = slot * 4, I = 520 * heat, sd = hash(id, SEED, 83) * 6;
-    S.tear[o] = x; S.tear[o + 1] = z; S.tear[o + 2] = sd; S.tear[o + 3] = heat;
-    light(x, yAt(24, x, z), z, 8, I, I * 0.22, I * 0.040, 50);
-    opening(slot + 1, atan2(x - S.cx, z) / DEG, 180 / PI * ((TEAR_ALT - S.ch) / z - z / 3000), 11.5, 8.5, smooth(3.5, 8, a) * (1 - smooth(20, life, a)), sd);
-    for (let k = 0; k < 34; k++) { // small ones, falling with the volley
-      const age = a - 4 - 0.45 * k; if (age < 0 || age > 5) continue;
-      const h = hash(id * 64 + k, SEED, 89), v = 8 + 3 * h, alt = 44 - v * age, u = hash(id * 64 + k, SEED, 90) * TAU, r = 9 * sqrt(hash(id * 64 + k, SEED, 91)); if (alt < 0.3) continue;
+// ---- fire rains: a volley of a dozen out of the overcast itself, which glows from within where they come through
+const RAINS = [[86, -25, 104, 8], [103, 32, 98, 13], [118, -18, 92, 11], [70, 20, 122, 6], [131, 38, 88, 12], [143, -34, 96, 10], [161, 30, 104, 9]]; // s into the cycle, km across, km ahead, how many
+function fireRain(t, t0, id, x0, z0, count) {
+  const a = t - t0; if (a < 0 || a > 270) return; const x = x0 + 14 * (hash(id, SEED, 82) - 0.5), z = z0 - SPEED * a;
+  if (a < 24) {
+    const heat = smooth(0, 6, a) * (1 - smooth(13, 24, a)), I = 150 * heat; light(x + 2, yAt(17, x, z), z, 5, I, I * 0.25, I * 0.05, 30);
+    for (let k = 0; k < 26; k++) { // small ones among them
+      const age = a - 4 - 0.55 * k; if (age < 0 || age > 5) continue;
+      const h = hash(id * 64 + k, SEED, 89), v = 8 + 3 * h, alt = 44 - v * age, u = hash(id * 64 + k, SEED, 90) * TAU, r = 10 * sqrt(hash(id * 64 + k, SEED, 91)); if (alt < 0.3) continue;
       meteor(x + r * cos(u) - 0.24 * v * age + 6, yAt(alt, x, z), z + r * sin(u), z * (0.0006 + 0.0005 * h), -0.233, -0.972, 0, 2.2, 18 * smooth(0, 0.6, age) * smooth(0.3, 2, alt), age, h, 0, v);
     }
   }
-  for (let k = 0; k < 13; k++) { // the volley
+  for (let k = 0; k < count; k++) {
     const ts = 6.2 + 1.05 * k + 0.9 * hash(id * 16 + k, SEED, 84), age = a - ts; if (age < -5 || age > 230) continue;
-    const u = hash(id * 16 + k, SEED, 85) * TAU, r = 8 * sqrt(hash(id * 16 + k, SEED, 86)), big = hash(id * 16 + k, SEED, 87);
-    strike(x + r * cos(u) - 5, z + SPEED * age + r * sin(u), 0.6 + 0.9 * big * big, age, hash(id * 16 + k, SEED, 88), -0.233, -0.968, -0.08, 12, true);
+    const u = hash(id * 16 + k, SEED, 85) * TAU, r = 9 * sqrt(hash(id * 16 + k, SEED, 86)), big = hash(id * 16 + k, SEED, 87);
+    strike(x + r * cos(u) - 5, z + SPEED * age + r * sin(u), 0.6 + 0.9 * big * big, age, hash(id * 16 + k, SEED, 88), -0.233, -0.968, -0.08, 12, 110);
   }
 }
-const TEAR_ALT = 27;
-function tears(t, tc) {
-  S.tear.fill(0); S.openB.fill(0);
-  if (HOLD_ON) { // held on one phase: a tear every 24 s while that phase has them
-    if (tc > 84 && tc < 178) for (let k = floor(t / 24), j = k; j > k - 12; j--) { const q = TEARS[mod(j, 3)]; tear(t, j * 24, j * 8, mod(j, 2), q[1], q[2]); }
-    return;
-  }
-  for (let c = floor(t / CYCLE), j = c; j > c - 2; j--) for (let i = 0; i < TEARS.length; i++) { const q = TEARS[i], id = slotId(j, 1) * 8 + i; tear(t, j * CYCLE + q[0] + 3 * hash(id, SEED, 81), id, i & 1, q[1], q[2]); }
+function fireRains(t, tc) {
+  if (HOLD_ON) { if (tc > 84 && tc < 178) for (let k = floor(t / 16), j = k; j > k - 18; j--) { const q = RAINS[mod(j, 7)]; fireRain(t, j * 16, j * 8, q[1], q[2], q[3]); } return; }
+  for (let c = floor(t / CYCLE), j = c; j > c - 2; j--) for (let i = 0; i < RAINS.length; i++) { const q = RAINS[i], id = slotId(j, 1) * 8 + i; fireRain(t, j * CYCLE + q[0] + 3 * hash(id, SEED, 81), id, q[1], q[2], q[3]); }
 }
-// ---- the dragon. It is sealed inside the moon: the shell cracks because of it. It shows first as a shape in the fire, then the shell bursts, it unfolds,
-// and with each of three slow beats it flares out and throws a fan of massive strikes. It is far larger than anything else, far away, and so very fast
-const DRAGON = 32, BEAT = 13, FLARES = [150, 163, 176]; // half its wingspan in km; s from beat to beat; when each beat strikes
-const FLIGHT = [[137, 19.5, 21, 152], [146, 19.5, 25, 151], [150, 20.5, 28.5, 149], [156, 33, 33, 139], [163, 46, 32, 127], [169.5, 21, 33, 125], [176, -17, 34, 134], [183, -50, 42, 165], [191, -78, 54, 235], [199, -96, 68, 320]]; // s into the cycle, km across, altitude, km ahead
-const DP = new Float32Array(3), DF = new Float32Array(3), DG = new Float32Array(DV * 32), D = { on: 0, x: 0, y: 0, z: 0, n: 0, seen: 0 };
-function flyTo(tc, o) { // its place; false when it is not there
-  const F = FLIGHT, n = F.length; if (tc < F[0][0] || tc >= F[n - 1][0]) return false; let i = 0; while (F[i + 1][0] <= tc) i++;
-  const a = F[max(i - 1, 0)], b = F[i], c = F[i + 1], d = F[min(i + 2, n - 1)], h = c[0] - b[0], k = (tc - b[0]) / h, k2 = k * k, k3 = k2 * k;
-  for (let j = 1; j < 4; j++) { const m0 = (c[j] - a[j]) / (c[0] - a[0]) * h, m1 = (d[j] - b[j]) / (d[0] - b[0]) * h; o[j - 1] = (2 * k3 - 3 * k2 + 1) * b[j] + (k3 - 2 * k2 + k) * m0 + (3 * k2 - 2 * k3) * c[j] + (k3 - k2) * m1; } return true;
+// ---- the massive strikes: everything about them is slow. age: s since the strike
+function massive(x, z0, R, age, seed, tall = 1) {
+  const z = z0 - SPEED * age, slow = R > 4 ? 0.42 : 0.60, w = R / 4.6, h0 = landAt(x, z), A = age * slow; if (age < 0 || age > 150 || z < 5) return;
+  const last = 900 * w * exp(-age / 1.2), I = (1200 + 1800 * tall) * Math.pow(w, 1.6) * (1 - exp(-Math.pow(age / (0.8 + 0.52 * R), 1.7))) * exp(-age / (4 + 3.4 * R));
+  if (I + last > 2) light(x, yAt(h0 + 0.5 + 1.6 * R * (1 - exp(-age / 6)), x, z), z, R * mix(1.1, 2.3, smooth(0, 3, age)), I + last, I * (0.32 - 0.13 * smooth(0, 25, age)) + last * 0.34, I * (0.075 - 0.048 * smooth(0, 25, age)) + last * 0.10, mix(20 + 16 * R, 60 + 28 * R, smooth(0, 5, age)));
+  if (A < 44) plume(x, z, R, A, seed, h0, tall); crater(x, z, R * 0.6, age * 0.5, seed);
 }
-const elev = (x, y, z) => Math.asin((y - S.ch) / sqrt((x - S.cx) ** 2 + (y - S.ch) ** 2 + z * z)) / DEG;
-function flares(t) {
-  const per = HOLD_ON ? 100 : CYCLE, off = HOLD_ON ? 138 : 0; if (HOLD_ON && (S.tc < 130 || S.tc > 180)) return;
-  for (let c = floor(t / per), j = c; j > c - 3; j--) for (let f = 0; f < 3; f++) {
-    const tf = j * per + FLARES[f] - off, a = t - tf; if (a < -1.5 || a > 150) continue;
-    flyTo(FLARES[f], DF); const ox = DF[0], oz = DF[2] + 0, oy = yAt(DF[1], ox, oz), id = slotId(j, 1) * 32 + f * 8;
-    if (a < 13) { // the flare itself: light, a wave through the overcast, a burst in the sky, sparks
-      const s = smooth(-1.5, 0.6, a) * exp(-max(a, 0) / 3.4) * (1 - smooth(10, 13, a)), I = 3900 * s, l = 1 / sqrt((ox - S.cx) ** 2 + (oy - S.ch) ** 2 + oz * oz);
-      light(ox, oy - 4, oz, 15, I, I * 0.27, I * 0.060, 240); put(S.flare, (ox - S.cx) * l, (oy - S.ch) * l, oz * l, s); S.flareAge = max(a, 0); S.flareSeed = f * 3.7;
-      if (a > 0) { shock(2, ox, oz, 3.4 * a, 2.6 * smooth(0, 2, a) * (1 - smooth(6, 12.5, a))); if (a < 10.5) for (let m = -1; m < 2; m += 2) fan(ox + m * 9, oy, oz, a, hash(id, m + 5, 97), m * 0.80, 0.55, -0.25); }
-    }
-    const n = 5 + (f === 1 ? 1 : 0);
-    for (let k = 0; k < n; k++) { // what it throws
-      const great = f === 1 && k === 2, R = great ? 4.6 : 2.3 + 0.8 * hash(id + k, SEED, 111), slow = great ? 0.42 : 0.62, T = great ? 12.5 : 9 + 3.5 * hash(id + k, SEED, 112), age = a - T, side = (k + 0.5) / n * 2 - 1, group = (k < n / 2 ? -1 : 1) * (34 + 26 * hash(id + (k < n / 2 ? 0 : 1), SEED, 116)); // two groups, not a row of torches
-      const xi = great ? -36 : ox * 0.45 + group + 34 * (hash(id + k, SEED, 113) - 0.5), zi = great ? 150 : 104 + 50 * hash(id + k, SEED, 114), z = zi - SPEED * age, sd = hash(id + k, SEED, 115); if (a < 0 || z < 5) continue;
-      const wx_ = ox + side * 26, wy_ = oy + 3 + 7 * abs(side); // from along the wings
-      const h0 = landAt(xi, z), y0 = yAt(h0 + 0.2, xi, z), vx = xi - wx_, vy = y0 - wy_, vz = zi - oz, L = sqrt(vx * vx + vy * vy + vz * vz), dx = vx / L, dy = vy / L, dz = vz / L, v = L / T, w = R / 4.6;
-      if (age < 0) { // on its way: slow to the eye, a trail that hangs in the air
-        const s = -age * v, px = xi - dx * s, py = y0 - dy * s, pz = z - dz * s, fi = smooth(0.3, 2.6, a);
-        meteor(px, py, pz, 0.28 * R, dx, dy, dz, 3.4 * R, 26 * fi, age * 0.3 + 60, sd, 0, v); smoke(px, py, pz, 0.62 * R, 0, sd, dx, dy, dz, max(v * 0.55, 1.7), s, true);
-        const I = 1500 * w * fi; light(px, py, pz, 1.1 * R, I, I * 0.34, I * 0.10, 20 + 16 * R); continue;
-      }
-      const A = age * slow, last = 1500 * w * exp(-age / 1.2), I = 6200 * Math.pow(w, 1.7) * (1 - exp(-Math.pow(age / (0.8 + 0.52 * R), 1.7))) * exp(-age / (4 + 2.7 * R)) * 0.36;
-      if (I + last > 2) light(xi, yAt(h0 + 0.5 + 1.6 * R * (1 - exp(-age / 6)), xi, z), z, R * mix(1.1, 2.3, smooth(0, 3, age)), I + last, I * (0.34 - 0.13 * smooth(0, 25, age)) + last * 0.34, I * (0.085 - 0.055 * smooth(0, 25, age)) + last * 0.10, mix(20 + 16 * R, 60 + 28 * R, smooth(0, 5, age)));
-      if (A < 44) plume(xi, z, R, A, sd, h0, 1); if (A < 9) smoke(xi, y0, z, 0.62 * R, A * 2.2, sd, dx, dy, dz, max(v * 0.55, 1.7), 0, true);
-      crater(xi, z, R * 0.6, age * 0.5, sd);
-    }
+// the belt's largest stones, along the whole horizon at its height: s into the cycle, km across, km ahead, size
+const STONES = [[148, -74, 138, 1.9], [156, 88, 146, 2.3], [163, -52, 150, 2.6], [169, 66, 132, 2.0], [176, -96, 160, 2.8], [181, 104, 158, 2.4]];
+function stones(t) {
+  const per = HOLD_ON ? 60 : CYCLE, off = HOLD_ON ? 140 : 0; if (HOLD_ON && (S.tc < 130 || S.tc > 180)) return;
+  for (let c = floor(t / per), j = c + 1; j > c - 4; j--) for (let i = 0; i < STONES.length; i++) {
+    const q = STONES[i], id = slotId(j, 1) * 16 + i, age = t - (j * per + q[0] - off + 3 * hash(id, SEED, 121)), x = q[1] + 12 * (hash(id, SEED, 122) - 0.5), R = q[3], sd = hash(id, SEED, 123); if (age > 150 || age < -16) continue;
+    if (age >= 0) { massive(x, q[2], R, age, sd); continue; }
+    const z = q[2] - SPEED * age, h0 = landAt(x, z), v = 1.7, s = -age * v, dx = -0.28, dy = -0.96, px = x - dx * s, py = yAt(h0 + 0.2, x, z) - dy * s, f = smooth(-16, -11, age), I = 620 * R / 4.6 * f;
+    meteor(px, py, z, 0.26 * R, dx, dy, 0, 3.4 * R, 26 * f, age * 0.3 + 60, sd, 0, v); smoke(px, py, z, 0.62 * R, 0, sd, dx, dy, 0, 1.9, s, true); light(px, py, z, 1.1 * R, I, I * 0.33, I * 0.09, 20 + 14 * R);
   }
 }
+// ---- the seal. Something is held inside the moon. Once a cycle seven shards tear loose from the shell and fall, each a massive strike under the moon; through the
+// gap one sees fire and a part of what stirs in it; then the seal mends itself, and the moon sinks with its seams cooling. So it can rise whole again
+const SHARD = [[0.08, 0.10], [-0.17, 0.27], [0.31, 0.31], [0.37, -0.03], [0.14, -0.21], [-0.15, -0.07], [0.06, 0.47]]; // their middles on the disc, in moon radii; as in moon.wgsl
+const LOOSE = [150.6, 147.0, 153.4, 148.6, 155.2, 152.0, 156.4], DRIFT = [0.006, -0.042, 0.050, 0.060, 0.022, -0.050, -0.012], BULK = [4.6, 2.5, 2.9, 2.4, 3.1, 2.6, 2.3], GFALL = 0.0290; // s into the cycle; sideways, radii a second; size of the strike; fall, radii a second squared
+const moonEl = (tc) => { const m = max(tc - 80, 0), late = max(tc - 175, 0); return 9.4 - 0.058 * m - 0.0037 * late * late; }; // degrees: a slow sinking all along, heavier once the seal has mended
+const sealTime = (t, tc) => HOLD_ON ? tc > 130 && tc < 180 ? 140 + mod(t, 60) : tc : tc; // held under the rain, the seal lives through its minute again and again
+function seal(t, tc0) {
+  const tc = sealTime(t, tc0), per = HOLD_ON ? 60 : CYCLE, off = HOLD_ON ? 140 : 0, held = HOLD_ON && (tc0 < 130 || tc0 > 180); S.gap = 0;
+  for (let i = 0; i < 7; i++) {
+    const a = tc - LOOSE[i], o = i * 4, f = max(a, 0), k = SHARD[i], out = 1 - exp(-f / 1.5), mend = smooth(0, 1, (tc - 171 - 1.15 * i) / 7.5);
+    S.shA[o] = k[0] + DRIFT[i] * f + 0.05 * out * k[0]; S.shA[o + 1] = k[1] + 0.035 * out - 0.5 * GFALL * f * f * smooth(0, 3, f); S.shA[o + 2] = DRIFT[i] * 7 * f + 0.02 * f * f * (i & 1 ? 1 : -1); S.shA[o + 3] = smooth(-9, -0.5, a);
+    S.shB[o] = a >= 0 ? 1 : 0; S.shB[o + 1] = mend; S.shB[o + 2] = f; S.shB[o + 3] = smooth(171 + 1.15 * i, 178 + 1.15 * i, tc) * (1 - smooth(186, 232, tc)); if (a >= 0) S.gap = max(S.gap, 1 - mend);
+    if (held) continue;
+    // where it goes behind the horizon it strikes; the moon sinks meanwhile, so the fall is counted from the moon's place then
+    let ft = 6; for (let n = 0; n < 5; n++) { const el = moonEl(LOOSE[i] + ft), need = k[1] + 0.035 + (el + 7.0) / 7.5; ft = sqrt(max(need, 0.2) / (0.5 * GFALL)); }
+    const az = (7.5 + 7.5 * (k[0] * 1.05 + DRIFT[i] * ft)) * DEG, z = 138 + 16 * hash(i, 7, 131), x = z * tan(az);
+    for (let c = floor(t / per), j = c; j > c - 4; j--) massive(x, z, BULK[i], t - (j * per + LOOSE[i] + ft - off), hash(i, 9, 132), 0.38);
+    if (i === 0) for (let c = floor(t / per), j = c; j > c - 2; j--) { const g = t - (j * per + LOOSE[0] + ft - off); if (g > 2 && g < 46) shock(2, x, z - SPEED * g, 1.5 * (g - 2), 2.6 * smooth(2, 6, g) * (1 - smooth(24, 46, g))); }
+  }
+}
+// ---- what is inside: the dragon of dragon.js, curled up, seen only through the gap (dragonput.wgsl)
+const DRAGON = 118, DG = new Float32Array(DV * 32), D = { on: 0, x: 0, y: 0, z: 0, n: 0 }; // half its wingspan, km
 function dragon(t, tc0) {
-  D.on = 0; if (HOLD_ON && (tc0 < 130 || tc0 > 180)) return; const tc = HOLD_ON ? 138 + mod(t, 100) : tc0; if (!flyTo(tc, DP)) return;
-  // the overcast opens before it and closes behind it, whether or not it is shown: what it throws comes through here
-  const x0 = DP[0], y0 = yAt(DP[1], DP[0], DP[2]), z0 = DP[2], open_ = smooth(139, 150, tc) * (1 - smooth(186, 198, tc)); opening(2, atan2(x0 - S.cx, z0) / DEG, elev(x0, y0, z0) + 0.5, 22, 16.5, open_, 2.3);
-  if (!settings.dragon) return;
-  D.on = 1; D.x = x0; D.y = y0; D.z = z0; D.seen = smooth(139, 144.5, tc) * (1 - smooth(193, 198.5, tc));
+  D.on = 0; if (!settings.dragon || S.gap <= 0) return; const tc = sealTime(t, tc0); D.on = 1; D.x = S.cx + 150 * S.moon[0]; D.y = S.ch + 150 * S.moon[1]; D.z = 150 * S.moon[2];
   for (let q = 0; q < 4; q++) { // four moments inside half a frame: motion blur
-    const s = tc - q * 0.125 / settings.fps, p = PI + TAU * (s - FLARES[0]) / BEAT, unfold = smooth(141, 149, s), amp = mix(0.25, 1, smooth(142, 147, s)); if (!flyTo(s, DP)) flyTo(tc, DP); const px = DP[0], py = yAt(DP[1], DP[0], DP[2]), pz = DP[2];
-    flyTo(max(s - 0.8, FLIGHT[0][0]), DF); const ax = DF[0], ay = DF[1], az = DF[2]; const ahead = flyTo(s + 0.8, DF); let fx = ahead ? DF[0] - ax : px - ax, fy = ahead ? DF[1] - ay : DP[1] - ay, fz = ahead ? DF[2] - az : pz - az, l = sqrt(fx * fx + fy * fy + fz * fz) || 1; fx /= l; fy = fy / l + 0.16; fz /= l;
-    const rear = 1 - smooth(150.5, 157, s); fx = mix(fx, 0.36, rear); fy = mix(fy, 0.72, rear); fz = mix(fz, -0.56, rear); l = sqrt(fx * fx + fy * fy + fz * fz); fx /= l; fy /= l; fz /= l; // it rises out of the shell upright, its chest towards us, then lies down into its flight
-    const turn = flyTo(s + 2.5, DF) ? clamp(((DF[0] - px) * fz - (DF[2] - pz) * fx) * 0.020, -0.55, 0.55) : 0, roll = (turn + 0.42 * clamp(fx * 2.2, -1, 1)) * (1 - rear), cr = cos(roll), sr = sin(roll);
-    let rx = fz, rz = -fx; l = sqrt(rx * rx + rz * rz) || 1; rx /= l; rz /= l; const ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx, Rx = rx * cr + ux * sr, Ry = uy * sr, Rz = rz * cr + uz * sr, Ux = ux * cr - rx * sr, Uy = uy * cr, Uz = uz * cr - rz * sr;
-    D.n = dragonPose(p, amp, s * 0.7, 0.3 * sin(s * 0.35), unfold, rear); const o0 = q * DV * 8;
-    for (let i = 0; i < D.n; i++) { const o = i * 4, x = dragonV[o] * DRAGON, y = dragonV[o + 1] * DRAGON, z = dragonV[o + 2] * DRAGON, w = o0 + o * 2, n0 = dragonN[o], n1 = dragonN[o + 1], n2 = dragonN[o + 2]; if (dragonV[o + 3] === 1) { DG[w + 4] = n0; DG[w + 5] = n1; DG[w + 6] = 0; } else { DG[w + 4] = Rx * n0 + Ux * n1 + fx * n2; DG[w + 5] = Ry * n0 + Uy * n1 + fy * n2; DG[w + 6] = Rz * n0 + Uz * n1 + fz * n2; } DG[w + 7] = dragonN[o + 3]; DG[w] = px + Rx * x + Ux * y + fx * z; DG[w + 1] = py + Ry * x + Uy * y + fy * z; DG[w + 2] = pz + Rz * x + Uz * y + fz * z; DG[w + 3] = dragonV[o + 3]; }
+    const s = tc - q * 0.125 / settings.fps, a = s - 147, rise = smooth(1, 13, a) * (1 - smooth(25, 36, a)); // it heaves itself up against the gap, strains, and is pressed back
+    const turn = -0.10 + 0.24 * sin(a * 0.21 - 0.6), strain = rise * (0.5 + 0.5 * sin(a * 0.75 - 1.2));
+    let fx = 0.50 * cos(turn) + 0.35 * sin(turn), fy = 0.80, fz = -0.50 * cos(turn) + 0.30 * sin(turn), l = sqrt(fx * fx + fy * fy + fz * fz); fx /= l; fy /= l; fz /= l;
+    let rx = fz, rz = -fx; l = sqrt(rx * rx + rz * rz) || 1; rx /= l; rz /= l; const ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx;
+    D.n = dragonPose(1.4 + 0.35 * sin(a * 0.7), 0.35, a * 0.8, 0.26 * sin(a * 0.42) - 0.12, 0.10 + 0.32 * strain, 0.85 - 0.25 * strain, smooth(3.2, 5.2, a) * (1 - smooth(0.16, 0, abs(a - 12.6)) * 0.95) * (1 - smooth(0.16, 0, abs(a - 21.1)) * 0.95)); const o0 = q * DV * 8;
+    // it is placed by its eyes: they come up from below left into the gap, look out, wander, and are pressed back down
+    const e0 = (dEye + 13) * 4, e1 = e0 + 112, kx = (dragonV[e0] + dragonV[e1]) / 2 * DRAGON, ky = (dragonV[e0 + 1] + dragonV[e1 + 1]) / 2 * DRAGON, kz = (dragonV[e0 + 2] + dragonV[e1 + 2]) / 2 * DRAGON;
+    const tx = -13 + 14.0 * rise + 1.8 * sin(a * 0.31), ty = -22 + 24.5 * rise + 0.9 * sin(a * 0.9), px = D.x + tx - (rx * kx + ux * ky + fx * kz), py = D.y + ty - (uy * ky + fy * kz), pz = D.z - (rz * kx + uz * ky + fz * kz);
+    for (let i = 0; i < D.n; i++) { const o = i * 4, x = dragonV[o] * DRAGON, y = dragonV[o + 1] * DRAGON, z = dragonV[o + 2] * DRAGON, w = o0 + o * 2, n0 = dragonN[o], n1 = dragonN[o + 1], n2 = dragonN[o + 2], sk = dragonV[o + 3] === 1 || dragonV[o + 3] === 3;
+      DG[w] = px + rx * x + ux * y + fx * z; DG[w + 1] = py + uy * y + fy * z; DG[w + 2] = pz + rz * x + uz * y + fz * z; DG[w + 3] = dragonV[o + 3];
+      DG[w + 4] = sk ? n0 : rx * n0 + ux * n1 + fx * n2; DG[w + 5] = sk ? n1 : uy * n1 + fy * n2; DG[w + 6] = sk ? 0 : rz * n0 + uz * n1 + fz * n2; DG[w + 7] = dragonN[o + 3]; }
   }
-}
-function fan(x, y, z, age, seed, dx, dy, dz) { // thirty fireballs from one wing; drawn by arcs.wgsl
-  if (S.nP >= MAXP) { DROP[4]++; return; } const o = S.nP++ * 12, a = S.P; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = 6; a[o + 4] = age; a[o + 5] = seed; a[o + 6] = -3; a[o + 7] = 0; a[o + 8] = dx; a[o + 9] = dy; a[o + 10] = dz; a[o + 11] = 0;
 }
 // a strike's pressure wave, seen as a ring running outwards through the overcast
 function shock(slot, x, z, r, amp) { const o = slot * 4, a = S.shock; a[o] = x; a[o + 1] = z; a[o + 2] = r; a[o + 3] = amp; }
@@ -247,7 +235,7 @@ let HOLD_ON = false, HOT = 0; const S0 = +(Q.get('at') || 0);
 function scene(t) {
   HOLD_ON = HOLD[Q.get('phase') || settings.phase] !== undefined;
   const tc = cycleTime(t), b = beltAt(tc), w = TAU / CYCLE; S.tc = tc; S.belt = b; S.nL = S.nM = S.nH = S.nC = S.nP = 0;
-  S.flown = S0 + SPEED * t; S.exposure = 1.18 + 0.60 * smooth(110, 40, b) * smooth(-75, -35, b) - 0.34 * smooth(143, 150, tc) * (1 - smooth(186, 205, tc)); // darker while the sky itself burns
+  S.flown = S0 + SPEED * t; S.exposure = 1.18 + 0.60 * smooth(110, 40, b) * smooth(-75, -35, b);
   // ---- camera: level flight, a slow drift, the horizon 30% down over dark and burnt land and 60% down under the rain
   S.cx = 2.2 * sin(w * t) + 0.7 * sin(3 * w * t + 1); S.ch = 11.6 + 0.35 * sin(2 * w * t + 2); S.yaw = (1.6 * sin(w * t + 4) + 0.6 * sin(4 * w * t)) * DEG; S.roll = (1.5 * sin(2 * w * t + 0.5) + 0.7 * sin(5 * w * t)) * DEG;
   const up = smooth(74, 132, tc) * (1 - smooth(172, 222, tc)), line = 0.30 + 0.30 * up, ty = tan(37.5 * DEG) * 1440 / 3440;
@@ -257,12 +245,11 @@ function scene(t) {
   aim(S.key, -62, 27); put(S.keyC, 0.037, 0.061, 0.113);
   put(S.amb, 0.0088, 0.0116, 0.0226); put(S.bou, 0.0046, 0.0058, 0.0108); put(S.sky, 0.034, 0.058, 0.112);
   put(S.haz, 0.030, 1.5, 0, 0.0056); put(S.hazC, 0.0215, 0.0222, 0.0430); S.veil = 0.012; put(S.lit, 4.3, 3.4, 0.6);
-  // ---- the moon: a glow in the overcast, its lower edge, then all of it; the shell cracks, and all the while it sinks, until the
-  // horizon takes it, still burning. It never stops and never hurries: 0.05 degrees a second at first, 0.24 at the end
-  const m = max(tc - 80, 0), el = 8.5 - 0.055 * m - 0.00058 * m * m, rise = smooth(80, 104, tc), full = smooth(98, 124, tc), low = smooth(-14, -5, el); S.crack = 0.92 * smooth(110, 143, tc); S.burst = smooth(142, 151, tc);
+  // ---- the moon: a glow in the overcast, its lower edge, then all of it; all the while it sinks, until the horizon takes it
+  const el = moonEl(HOLD_ON ? sealTime(t, tc) : tc), rise = smooth(80, 104, tc), full = smooth(98, 124, tc), low = smooth(-14, -5, el) * mix(1, 0.62, smooth(188, 206, tc)); S.crack = 0.66 * smooth(110, 147, tc) * (1 - smooth(180, 230, tc));
   aim(S.moon, 7.5, el); const mb = rise * low * (1.25 + 0.45 * S.crack), wr = mix(0.80, 0.72, S.crack); put(S.moonC, wr * mb, mix(0.078, 0.120, S.crack) * mb, mix(0.034, 0.024, S.crack) * mb, smooth(84, 95, tc) * (1 + 1.3 * smooth(0, -9, el)) * (1 - smooth(238, 240, tc)));
 
   lerp3(S.amb, hot * 0.8, 0.0105, 0.0062, 0.0100); lerp3(S.bou, hot * 0.8, 0.0150, 0.0052, 0.0050); lerp3(S.hazC, hot * 0.7, 0.030, 0.0100, 0.0065); lerp3(S.sky, hot, 0.050, 0.017, 0.016);
   const gl = hot * 0.55 + after * 0.62 * smooth(-150, -60, b); put(S.glow, 1.0 * gl, 0.140 * gl, 0.020 * gl, gl);
-  S.shock.fill(0); S.flare[3] = 0; tears(t, tc); flares(t); dragon(t, tc); opening(0, 7.5, el + mix(-7.6, -0.2, full), mix(8.5, 10.6, full), mix(3.0, 10.4, full), smooth(0.02, 0.6, rise) * (1 - smooth(226, 239, tc)), 0.4); wells(); near(t, tc); rain(t, tc); barrage(t, tc); embers(t, tc);
+  S.shock.fill(0); S.openB.fill(0); fireRains(t, tc); stones(t); seal(t, tc); dragon(t, tc); opening(0, 7.5, el + mix(-7.6, -0.2, full), mix(8.5, 10.6, full), mix(3.0, 10.4, full), smooth(0.02, 0.6, rise) * (1 - smooth(226, 239, tc)), 0.4); wells(); near(t, tc); rain(t, tc); barrage(t, tc); embers(t, tc);
 }

@@ -6,8 +6,9 @@
 These win over `PROMPT.md` where they differ.
 - **No cloud below us and no cloud towers.** Below is land: ridges, plains, craters; only thin mist in the valleys. The one cloud layer is the
   overcast above. Towers and the lower deck were built in milestone 1 and dropped.
-- **No violet rings and no sparks on the moon.** Built in milestone 4 and dropped: arbitrary, detached from the scene. Tears took their place.
-- **The dragon is sealed inside the moon** and breaks out; the massive strikes are its flare-outs. Colossal, far away, very fast. No small fireballs.
+- **No violet rings, no sparks on the moon, no holes that open in the sky on cue.** Built in milestones 4 and 5 and dropped: arbitrary, staged.
+- **The dragon stays sealed in the moon** and is never seen whole. Its flight and flare-outs were built and dropped (commit b193f7d): it cheapened the
+  scene, and a creature that breaks free cannot come round again every four minutes. The seal nearly fails once a cycle and mends.
 - **The moon sinks** through the whole cycle and sets burning. It never flies off.
 - **Clouds react to the strikes.** The overcast is thick and already open in places; meteors come down through and in front of those wells and
   light their walls.
@@ -19,9 +20,9 @@ These win over `PROMPT.md` where they differ.
   `src/host.js` Wallpaper Engine; `src/gpu.js` passes declared by a list of bindings.
 - `src/wgsl/field.wgsl` the overcast, shared by the light volume and the cloud march. `light.wgsl` fills the light volume, `haze.wgsl` sums the
   air, `cloud.wgsl` marches overcast and plumes, `plume.wgsl` is an impact's dust and fire, `resolve.wgsl` upsamples with history.
-- `sparks.wgsl` the sparks round a fire column, `arcs.wgsl` thrown debris, `sky.wgsl` moon, its pieces and the glow behind a tear.
-- `src/dragon.js` its skeleton and skin, posed from time; `dragon.wgsl` its hide, `dragonput.wgsl` puts it behind the cloud. Its flight, flare-outs and the
-  massive strikes are `dragon()` and `flares()` in `scene.js`. `node tools/dragon.mjs <dir> <yaw> <pitch> <roll>` draws eight poses as silhouettes.
+- `sparks.wgsl` the sparks round a fire column, `arcs.wgsl` thrown debris, `sky.wgsl` moon, shards and the inside of the gap, `moon.wgsl` the seal's plates.
+- `src/dragon.js` what the moon holds: skeleton and skin, posed from time; `dragon.wgsl` hide and eyes, `dragonput.wgsl` shows it only through the gap.
+  `seal()`, `dragon()`, `fireRain()`, `massive()` and `stones()` in `scene.js` run the climax. `node tools/dragon.mjs <dir> <yaw> <pitch> <roll>` draws silhouettes.
 - `gen_*.wgsl` make noise, weather and land once at start. `ground.wgsl` draws the land, `scar.wgsl` new craters into a map laid out like the view,
   `gtaa.wgsl` smooths the land, `post.wgsl` is the film curve.
 - `node build.mjs` joins it all into `index.html`, which is the product.
@@ -45,7 +46,7 @@ These win over `PROMPT.md` where they differ.
 - `src/wgsl/yard.wgsl` is the yardstick: changing it voids `tools/yardstick.json`.
 - A full event list drops what comes last, which shows as things popping: `set.mjs` must print 0 turned away. The limits stand in `scene.js`
   and again as loop bounds in `cloud.wgsl`, `light.wgsl` and `ground.wgsl`.
-- What has a lifetime must have faded before it is dropped (dust 44 s, trails 20 s), and strikes outlive the tear they came through.
+- What has a lifetime must have faded before it is dropped (dust 44 s, trails 20 s), and strikes outlive the event that threw them.
 - A scrolling noise phase (`u.n0.y` and the like) may only be multiplied by whole numbers, or it jumps each time the phase wraps.
 - `plume()` in `scene.js` works out the box the march searches from the same towers `plume.wgsl` builds: change both, or dust is cut off flat.
-- `TEAR_ALT` in `scene.js` is the 27 in `sky.wgsl`, and the sparks' `PER` is the 2600 in `render.js`.
+- `SHARD` in `scene.js` are the first seven of `SEALS` in `moon.wgsl`, and the sparks' `PER` is the 2600 in `render.js`.
