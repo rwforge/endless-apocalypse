@@ -86,7 +86,7 @@ window.__cpu = () => [40, 115, 150, 165, 215].map((t) => { for (let i = 0; i < 6
 window.__speeds = () => {
   const at = (t) => { scene(t); uniforms(t); const m = new Map(), c = UO.cam, dt = (v, k) => v[0] * UD[UO[k]] + v[1] * UD[UO[k] + 1] + v[2] * UD[UO[k] + 2];
     for (let i = 0; i < S.nM; i++) { const o = i * 12, d = [S.M[o] - UD[c], S.M[o + 1] - UD[c + 1], S.M[o + 2] - UD[c + 2]], w = dt(d, 'cF'), x = dt(d, 'cR') / (w * UD[UO.cR + 3]), y = dt(d, 'cU') / (w * UD[UO.cU + 3]);
-      if (S.M[o + 10] !== 0 && w > 1 && abs(x) < 1 && abs(y) < 1) m.set(S.M[o + 7], [x * W / 2, y * H / 2, S.M[o + 2]]); } return m; };
+      if (S.M[o + 10] < 0 && w > 1 && abs(x) < 1 && abs(y) < 1) m.set(S.M[o + 7], [x * W / 2, y * H / 2, S.M[o + 2]]); } return m; };
   const med = [], near = new Map();
   for (let t = 0; t < 240; t += 0.5) { const a = at(t), b = at(t + 1 / 24); for (const [k, p] of a) { const q = b.get(k); if (!q) continue; const v = sqrt((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2) * 24; if (p[2] < 34) { const e = near.get(k) || [v / H, 0]; e[1] = v / H; near.set(k, e); } else med.push(v / (H * 16 / 9)); } }
   const p = (v, f) => { v.sort((a, b) => a - b); return v.length ? v[floor(f * (v.length - 1))].toFixed(2) : '-'; }, n = [...near.values()];
