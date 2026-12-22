@@ -95,8 +95,8 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_inde
     let foot = max(t * u.jit.w, st0 * 0.10);
     var fe = vec4f((t - tBase) / 0.85, 0.0, 0.0, 1.0); if (!under) { fe = fieldFine(p, w, foot); } let wide = max(st0 - 0.12, 0.0) * 0.25; var e = fe.x + wide * fe.z; // far off, edges are widened to the step so thin cloud is never skipped
     var pl: Near; pl.i = -1; pnext = 1e6; psize = 1e6; if (pn > 0) { pl = plumesAt(p, t, foot); if (pl.v.x > e) { e = pl.v.x; } else { pl.i = -1; } }
-    if (e <= 0.0) { pe = e; pt = t; fine = 0.3; let jit = 0.80 + 0.40 * fract(rnd + fi * 0.618034); let toNext = max(pnext - t, min(st0 * 0.40, max(psize, need * 0.8)) * jit) + 0.002; t += min(select(max(st0 * 0.62, -e * 0.85) * jit, tBase - t + 0.002 + 0.3 * st0 * rnd, under), toNext); continue; }
-    let sq = min(st0, max(psize, need * 0.8)); // the stride here, or a flame thinner than it would be passed over, or fade
+    if (e <= 0.0) { pe = e; pt = t; fine = 0.3; let jit = 0.80 + 0.40 * fract(rnd + fi * 0.618034); let toNext = max(pnext - t, min(st0 * 0.40, max(psize, need * 0.3)) * jit) + 0.002; t += min(select(max(st0 * 0.62, -e * 0.85) * jit, tBase - t + 0.002 + 0.3 * st0 * rnd, under), toNext); continue; }
+    let sq = min(st0, max(psize, need * 0.3)); // the stride here, or a flame thinner than it would be passed over, or fade
     if (pe < 0.0) { // just went in: go back to the surface, so every ray starts its light at the same depth
       t = mix(pt, t, sat(pe / (pe - e))) + select(st0, sq, pl.i >= 0) * 0.12 * rnd; pe = 1.0; continue;
     }
