@@ -50,9 +50,9 @@ struct O { @location(0) c: vec4f, @location(1) d: vec4f }
   // dark red-brown rock; pale dust and salt in the flats, drifted, thinning where the ground rises
   let drift = k.w + 0.30 * m.y + (k1.w - 0.5) * 0.5 + (k0.x - 0.45) * 0.9;
   let flat_ = (1.0 - rocky) * smoothstep(1.35, 0.55, alt + k.w * 0.35);
-  var alb = mix(vec3f(0.165, 0.118, 0.114), vec3f(0.112, 0.066, 0.057), rocky);
+  var alb = mix(vec3f(0.135, 0.092, 0.098), vec3f(0.088, 0.046, 0.045), rocky);
   alb *= mix(1.0, 0.70 + 0.65 * layer, rocky * near);
-  alb = mix(alb, vec3f(0.45, 0.44, 0.49), flat_ * smoothstep(-0.25, 0.60, drift + (k1.x - 0.45) * 0.9) * (0.62 + 0.75 * k1.x));
+  alb = mix(alb, vec3f(0.60, 0.59, 0.70), flat_ * smoothstep(-0.25, 0.60, drift + (k1.x - 0.45) * 0.9) * (0.80 + 0.40 * k1.x));
   alb = mix(alb, vec3f(0.40, 0.40, 0.42), 0.65 * sat(m.w));
   let burnt = burnAt(v.p.z);
   alb = mix(alb, vec3f(0.050, 0.042, 0.042), max(sat(scar.z), 0.80 * smoothstep(0.02, 0.35, burnt))); alb = mix(alb, vec3f(0.20, 0.185, 0.185), 0.55 * sat(scar.w));
@@ -63,8 +63,8 @@ struct O { @location(0) c: vec4f, @location(1) d: vec4f }
   let ao = mix(1.0, m.z, 0.85);
   var c = alb * ((u.keyC.rgb * sun * u.lit.x * (0.35 + 0.65 * sat(a0.w)) + a0.rgb * 0.30 * ao) + u.amb.rgb * u.lit.y * ao * (0.55 + 0.45 * n.y));
   // the dusty flats shine a little where they face the horizon
-  let fr = pow(1.0 - sat(dot(-rd, n)), 4.0) * flat_;
-  c += (u.hazC.rgb * 0.5 + u.amb.rgb * 0.5) * fr * u.lit.z;
+  let fr = pow(1.0 - sat(dot(-rd, n)), 3.0) * flat_ * (0.55 + 0.6 * k1.x) * ao;
+  c += (u.hazC.rgb * 0.45 + u.skyC.rgb * 0.75) * fr * u.lit.z;
   for (var i = 0u; i < u32(u.num.x) && i < 96u; i++) {
     let L = lights[i]; let w = L.p.xyz - v.p; let r2 = dot(w, w);
     if (r2 > L.c.w * L.c.w) { continue; }
