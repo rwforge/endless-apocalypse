@@ -279,5 +279,5 @@ function scene(t) {
 
   lerp3(S.amb, hot * 0.8, 0.0105, 0.0062, 0.0100); lerp3(S.bou, hot * 0.8, 0.0150, 0.0052, 0.0050); lerp3(S.hazC, hot * 0.7, 0.030, 0.0100, 0.0065); lerp3(S.sky, hot, 0.050, 0.017, 0.016);
   const gl = hot * 0.55 + after * 0.62 * smooth(-150, -60, b); put(S.glow, 1.0 * gl, 0.140 * gl, 0.020 * gl, gl);
-  S.shock.fill(0); S.openB.fill(0); fireRains(t, tc); stones(t); seal(t, tc); dragon(t, tc); opening(0, 7.5, el + mix(-6.2, -0.2, full), mix(7.6, 10.6, full) + 1.0 * smooth(138, 147, tc) * (1 - smooth(172, 184, tc)), mix(2.6, 10.4, full) + 1.2 * smooth(138, 147, tc) * (1 - smooth(172, 184, tc)), smooth(0.16, 0.7, rise) * (1 - smooth(226, 239, tc)), 0.4); wells(); near(t, tc); rain(t, tc); barrage(t, tc); scattered(t, tc); embers(t, tc);
+  S.shock.fill(0); S.openB.fill(0); fireRains(t, tc); stones(t); seal(t, tc); dragon(t, tc); opening(0, 7.5, max(el, -8) + mix(-6.2, -0.2, full), mix(7.6, 10.6, full) + 1.0 * smooth(138, 147, tc) * (1 - smooth(172, 184, tc)), mix(2.6, 10.4, full) + 1.2 * smooth(138, 147, tc) * (1 - smooth(172, 184, tc)), smooth(0.16, 0.7, rise) * (1 - smooth(226, 239, tc)), 0.4); wells(); near(t, tc); rain(t, tc); barrage(t, tc); scattered(t, tc); embers(t, tc);
 }

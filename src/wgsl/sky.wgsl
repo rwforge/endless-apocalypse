@@ -71,7 +71,10 @@ fn moonDisc(rd: vec3f) -> vec4f { // rgb, coverage
 fn sky(rd: vec3f) -> vec4f { // rgb, and how much of it is the moon or its shards, which stand nearer than the sky
   let el = rd.y; var c = u.skyC.rgb * (0.40 + 0.60 * smoothstep(-0.12, 0.35, el));
   let hc = textureSampleLevel(tNoise, sRep, vec3f(rd.x * 1.3, rd.y * 5.0, u.n2.y + 0.3) + 0.1, 0.0); c *= 0.35 + 1.3 * smoothstep(0.30, 0.75, hc.z * 0.6 + hc.w * 0.4); // high thin cloud
-  let m = moonDisc(rd); c = mix(c, m.rgb, min(m.a, 1.0)); var body = m.a;
+  var m = moonDisc(rd);
+  // low down it shines through ever more air: it reddens, dims and dissolves before the far plain takes it
+  let dip = sqrt(2.0 * u.cam.y / R0); let sink = smoothstep(-dip + 0.004, -dip + 0.085, rd.y); m = vec4f(m.rgb * mix(vec3f(0.50, 0.24, 0.16), vec3f(1.0), sink), m.a); let dense = 1.0 - smoothstep(-dip + 0.012, -dip + 0.066, rd.y);
+  c = mix(c, m.rgb, min(m.a, 1.0) * (1.0 - 0.92 * dense)); var body = m.a * (1.0 - 0.92 * dense); // what has dissolved takes the haze of the far sky, not the thin air before the moon
   // pieces of the shell: dark ones drifting off all round, burning ones falling below it, each under its own trail
   if (u.mstat.x > 0.2) {
     let e1 = normalize(cross(vec3f(0.0, 1.0, 0.0), u.moon.xyz)); let e2 = cross(u.moon.xyz, e1); let k = vec2f(dot(rd, e1), dot(rd, e2)) / sin(u.moon.w); let kl = length(k); let go = (u.mstat.x - 0.2) / 0.72;
