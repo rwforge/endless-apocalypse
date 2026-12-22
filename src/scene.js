@@ -141,9 +141,16 @@ function near(t, tc0) { // large ones close by, each through a well
     if (age > 1.2 && age < 11) shock(mod(k, 2), sx, sz - SPEED * age, 1.7 * (age - 1.2), 1.1 * R * smooth(1.2, 3, age) * (1 - smooth(6, 11, age)));
   }
 }
+function scattered(t, tc0) { // between the barrages single small ones raise dust along the horizon, long before the belt comes
+  const D = 2.5, n = floor(t / D);
+  for (let k = n + 2; k > n - 92; k--) {
+    const id = slotId(k, 96), ts = k * D + D * hash(id, SEED, 101), b = beltAt(HOLD_ON ? tc0 : mod(ts, CYCLE)); if (b < 75 || hash(id, SEED, 102) > settings.activity * mix(0.30, 0.90, smooth(200, 90, b))) continue;
+    const z = clamp(b - 40 + 60 * hash(id, SEED, 103), 105, 190), u = (hash(id, SEED, 104) * 2 - 1) * (0.55 + 0.45 * hash(id, SEED, 105)); strike(u * z * 0.85 + 6, z, 0.42 + 0.22 * hash(id, SEED, 106), t - ts, hash(id, SEED, 107), -0.305, -0.952, 0, z * 0.13, 0);
+  }
+}
 function touch(x, h, z, r, since, seed, lights) { // a small one strikes: a spark on the ground that spreads and dies, and a little light round it
   const k = exp(-since / 0.42) * smooth(1.8, 1.2, since); meteor(x, yAt(h + 0.05, x, z), z, r * (1.5 + 2.2 * (1 - exp(-since / 0.25))), 0, -1, 0, r * 5, 20 * k, since, seed, 0, 0);
-  if (lights && k > 0.03) light(x, yAt(h + 0.5, x, z), z, 0.8, 26 * k, 9 * k, 2.6 * k, 20);
+  const g = 15 * k * (1 - exp(-since / 0.16)); if (lights && g > 0.3) light(x, yAt(h + 0.9, x, z), z, 2.4, g, g * 0.33, g * 0.09, 22);
 }
 function embers(t, tc0) { // tiny ones, far away, always falling into the belt
   const D = 0.2, n = floor(t / D);
@@ -153,7 +160,6 @@ function embers(t, tc0) { // tiny ones, far away, always falling into the belt
     if (hash(id, SEED, 72) > settings.activity * (b > 60 ? mix(0.22, 0.8, smooth(200, 90, b)) : b > -60 ? 1 : 0.25)) continue;
     const u = (hash(id, SEED, 73) * 2 - 1) * (0.55 + 0.45 * hash(id, SEED, 74)), x = u * z * 0.85 + 6, v = 1.5 + 1.4 * hash(id, SEED, 75), az = -0.32, n1 = 1 / sqrt(1 + az * az), r = z * (0.00045 + 0.00055 * hash(id, SEED, 76));
     const T = (15 - 0.8) / v, gx = x + az * v * T, h0 = landAt(gx, z - SPEED * age), alt = 15 - v * age - h0 * min(age / T, 1), since = age - T;
-    if (b > 75 && hash(id, SEED, 78) < 0.14) { strike(gx, z - SPEED * T, 0.42 + 0.22 * hash(id, SEED, 76), since, hash(id, SEED, 77), az * n1, -n1, 0, z * 0.13, 0); continue; }
     if (since >= 0) { if (since < 1.8) touch(gx, h0, z - SPEED * age, r, since, hash(id, SEED, 77), b > 75 && hash(id, SEED, 79) < 0.5); continue; }
     const k2 = smooth(0, 1.2, age);
     meteor(x + az * v * age, yAt(alt, x, z), z - SPEED * age, r, az * n1, -n1, 0, r * 13, 16 * k2, age, hash(id, SEED, 77), 0, v);
@@ -266,5 +272,5 @@ function scene(t) {
 
   lerp3(S.amb, hot * 0.8, 0.0105, 0.0062, 0.0100); lerp3(S.bou, hot * 0.8, 0.0150, 0.0052, 0.0050); lerp3(S.hazC, hot * 0.7, 0.030, 0.0100, 0.0065); lerp3(S.sky, hot, 0.050, 0.017, 0.016);
   const gl = hot * 0.55 + after * 0.62 * smooth(-150, -60, b); put(S.glow, 1.0 * gl, 0.140 * gl, 0.020 * gl, gl);
-  S.shock.fill(0); S.openB.fill(0); fireRains(t, tc); stones(t); seal(t, tc); dragon(t, tc); opening(0, 7.5, el + mix(-7.6, -0.2, full), mix(8.5, 10.6, full), mix(3.0, 10.4, full), smooth(0.02, 0.6, rise) * (1 - smooth(226, 239, tc)), 0.4); wells(); near(t, tc); rain(t, tc); barrage(t, tc); embers(t, tc);
+  S.shock.fill(0); S.openB.fill(0); fireRains(t, tc); stones(t); seal(t, tc); dragon(t, tc); opening(0, 7.5, el + mix(-7.6, -0.2, full), mix(8.5, 10.6, full), mix(3.0, 10.4, full), smooth(0.02, 0.6, rise) * (1 - smooth(226, 239, tc)), 0.4); wells(); near(t, tc); rain(t, tc); barrage(t, tc); scattered(t, tc); embers(t, tc);
 }
