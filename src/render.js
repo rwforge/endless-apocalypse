@@ -136,7 +136,7 @@ function uniforms(t) {
   set4('num', S.nL, S.nH, S.nM, histReset ? 1 : 0);
   for (const n in TILES) { const q = TILES[n], p = LOOP ? q[0] : q[1]; set4(n, 1 / p, fract(S.flown / p), fract(t / CYCLE * q[2]), p); }
   copy('cl', S.cl); copy('key', S.key); copy('keyC', S.keyC); copy('moon', S.moon, S.moonR); copy('moonC', S.moonC); copy('amb', S.amb); copy('bou', S.bou); copy('haz', S.haz); copy('hazC', S.hazC);
-  copy('skyC', S.sky); copy('glow', S.glow); set4('belt', S.belt, 0, 0, 0); { const p = 2 * (LOOP ? TILES.n2[0] : TILES.n2[1]); set4('veil', S.veil, fract(S.flown / p), S.nP, 0); } set4('film', S.exposure * settings.brightness, S.bloom, 0.0048, 0); // [2]: how far hot air bends the light, in frame heights copy('lift', S.lift);
+  copy('skyC', S.sky); copy('glow', S.glow); set4('belt', S.belt, 0, 0, 0); { const p = 2 * (LOOP ? TILES.n2[0] : TILES.n2[1]); set4('veil', S.veil, fract(S.flown / p), S.nP, 0); } set4('film', S.exposure * settings.brightness, S.bloom, 0.0048, 0); /* [2]: how far hot air bends the light, in frame heights */ copy('lift', S.lift);
   const lu = S.flown * LAY[1] / 96, lv = S.flown * LAY[0] / 96; set4('lay', LAY[0], LAY[1], fract(lu), fract(lv));
   const gj = GJ[frameNo & 7]; set4('gjit', gj[0] * 2 / W, gj[1] * 2 / H, 2 * UD[UO.cU + 3] / H, 0); copy('lit', S.lit); set4('tim', TAU * fract(t / CYCLE), S.tc, 0, mod(t, CYCLE)); UD.set(S.openA, UO.openA); UD.set(S.openB, UO.openB); set4('mstat', S.crack, S.push, 0.25 / settings.fps, S.flash); UD.set(S.shA, UO.shA); UD.set(S.shB, UO.shB); UD.set(S.shC, UO.shC); UD.set(S.shock, UO.shock);
   set4('drag', D.on, S.gap, 0, 0); if (D.on) queue.writeBuffer(dbo, 0, DG);
