@@ -57,5 +57,4 @@ These win over `PROMPT.md` where they differ.
 - A line comment put into the middle of a long line removes the code behind it, without an error: `build.mjs` refuses it and exits with 1.
 - A ray that runs out of steps leaves the far clouds out, and what stands behind them shines through. Strides near plumes are held short, but never below a share of `need` (`cloud.wgsl`).
 - History (`resolve.wgsl`, `gtaa.wgsl`) is held to the frame in colour and in coverage separately; together, old light survives at edges as thin dark lines.
-- `captures` taken with `--warm` under 8 show edges that are not there in motion.
 - A light with a negative source radius shines on the land alone (`light.wgsl` skips it).
