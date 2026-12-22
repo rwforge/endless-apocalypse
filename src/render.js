@@ -55,7 +55,7 @@ async function buildPasses() {
   P.scar = makePass({ name: 'scar', topology: 'triangle-strip', binds: { craters: 'storage:array<Crater>', tNoise: T3 }, code: V.scarmap + V.scar, targets: [{ format: HDR, blend: { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } } }] });
   P.gtaa = makePass({ name: 'gtaa', compute: true, binds: { tGround: T2, tDist: T2U, tHist: T2, oOut: O2 }, code: V.gtaa });
   P.haze = makePass({ name: 'haze', compute: true, binds: { tNoise: T3, ...VOL, oHaze: O3 }, code: V.haze });
-  P.ground = makePass({ name: 'ground', topology: 'triangle-strip', binds: { tLand: T2, tMat: T2, tRock: T2, tScar: T2, tNoise: T3, tWx: T2, tHaze: T3, lights: 'storage:array<Light>', tA0: T3 }, code: V.scarmap + V.glow + V.ground, targets: [{ format: HDR }, { format: 'r32float' }], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } });
+  P.ground = makePass({ name: 'ground', topology: 'triangle-strip', consts: { NX: tier.mesh[0] + '.0', NZ: tier.mesh[1] + '.0' }, binds: { tLand: T2, tMat: T2, tRock: T2, tScar: T2, tNoise: T3, tWx: T2, tHaze: T3, lights: 'storage:array<Light>', tA0: T3 }, code: V.scarmap + V.glow + V.ground, targets: [{ format: HDR }, { format: 'r32float' }], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } });
   P.cloud = makePass({ name: 'cloud', compute: true, consts: K, binds: { tNoise: T3, tWx: T2, tBlue: T2, tDist: T2U, ...VOL, tHaze: T3, plumes: 'storage:array<Plume>', towers: 'storage:array<vec4f>', oCloud: O2, oCDist: O2 }, code: 'const LT = array<f32, 3>(0.03, 0.12, 0.40);\nconst LF = array<f32, 3>(0.0, 0.06, 0.10);\n' + V.field + V.plume + V.dust + V.cloud });
   P.resolve = makePass({ name: 'resolve', compute: true, binds: { tCloud: T2, tCDist: T2, tDist: T2U, tHist: T2, oHist: O2 }, code: V.resolve });
   P.compose = makePass({ name: 'compose', binds: { tNoise: T3, tCl: T2, tCDist: T2, tLandC: T2, tDist: T2U, tHaze: T3, tDrag: T2 }, code: F + V.moon + V.sky + V.compose, targets: [{ format: HDR }] });
@@ -157,7 +157,7 @@ function draw(t) {
   let r = e.beginRenderPass({ colorAttachments: [att(G.tScar)] }); r.setBindGroup(0, commonBG);
   if (S.nC) { r.setPipeline(P.scar.pipe); r.setBindGroup(1, bindGroup(P.scar, 'a')); r.draw(4, S.nC); } r.end();
   r = e.beginRenderPass({ colorAttachments: [att(G.tGround), att(G.tDist)], depthStencilAttachment: { view: G.depth, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'discard' }, timestampWrites: tsw(2) });
-  r.setPipeline(P.ground.pipe); r.setBindGroup(0, commonBG); r.setBindGroup(1, bindGroup(P.ground, 'a')); r.draw(2602, 1100); r.end();
+  r.setPipeline(P.ground.pipe); r.setBindGroup(0, commonBG); r.setBindGroup(1, bindGroup(P.ground, 'a')); r.draw(2 * tier.mesh[0] + 2, tier.mesh[1]); r.end();
   const land = 'land' + (1 - a); compute(e, 8, P.gtaa, 'g' + a, { tHist: 'land' + a, oOut: land }, ceil(W / 8), ceil(H / 8));
   compute(e, 3, P.cloud, 'a', { oCloud: 'tCloud', oCDist: 'tCDist' }, ceil(CW / 8), ceil(CH / 8));
   compute(e, 4, P.resolve, 'r' + a, { tHist: 'hist' + a, oHist: cl }, ceil(W / 8), ceil(H / 8));

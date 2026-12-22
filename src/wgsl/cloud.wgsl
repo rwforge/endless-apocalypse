@@ -15,10 +15,22 @@ fn litDust(m: vec4f, v: vec4f, tau: f32, rd: vec3f, cav: f32) -> vec3f {
 // over twelve seeds none met more than 34
 const MEET = 40;
 var<private> pn: i32 = 0; var<private> pid: array<u32, MEET>; var<private> p0: array<f32, MEET>; var<private> p1: array<f32, MEET>;
+// first, once for a block of 8 x 8 rays: which plumes come near any of them. Each of the block's rays looks at its share
+var<workgroup> wn: atomic<u32>; var<workgroup> wid: array<u32, 96>;
+fn sieve(li: u32, ro: vec3f, rc: vec3f, spread: f32) {
+  for (var i = li; i < u32(u.veil.z) && i < 176u; i += 64u) {
+    let P = plumes[i]; var c: vec3f; var r: f32;
+    if (P.b.z < 0.0) { let bl = 0.5 * (max(P.b.x, 0.0) + 12.0 / P.c.w); let ax = P.a.xyz + vec3f(WIND.x, 0.0, WIND.y) * bl; let w0 = ax - ro; let b = -dot(rc, P.c.xyz); let den = max(1.0 - b * b, 1e-3); let s = clamp((b * dot(rc, w0) + dot(P.c.xyz, w0)) / den, 0.0, TRAIL); c = ax - P.c.xyz * s; r = P.a.w * 2.0 + 0.05 + 0.090 * bl; }
+    else { let h = 0.5 * (P.c.y - P.c.x); c = P.a.xyz + vec3f(0.0, h, 0.0); r = sqrt(P.c.z * P.c.z + h * h) + 0.3; }
+    let v = c - ro; let tc = dot(v, rc); if (tc < -r) { continue; } let d = length(v - rc * max(tc, 0.0)); if (d > r + (max(tc, 0.0) + r) * spread) { continue; }
+    let k = atomicAdd(&wn, 1u); if (k < 96u) { wid[k] = i; }
+  }
+}
 fn gather(ro: vec3f, rd: vec3f, tEnd: f32) {
   let hd = length(rd.xz); let d = rd.xz / max(hd, 1e-4);
-  for (var i = 0u; i < u32(u.veil.z) && i < 176u; i++) {
-    let P = plumes[i]; let R = P.a.w;
+  let many = min(atomicLoad(&wn), 96u);
+  for (var l = 0u; l < many; l++) {
+    let i = wid[l]; let P = plumes[i]; let R = P.a.w;
     if (P.b.z < 0.0) { // trail: nearest points of the ray and its line
       let bl = 0.5 * (max(P.b.x, 0.0) + 12.0 / P.c.w); let ax = P.a.xyz + vec3f(WIND.x, 0.0, WIND.y) * bl; // the middle of what the wind may have made of it (trailAt)
       let w0 = ax - ro; let b = -dot(rd, P.c.xyz); let den = max(1.0 - b * b, 1e-3); let dq = dot(rd, w0); let e = -dot(P.c.xyz, w0);
@@ -49,8 +61,9 @@ fn plumesAt(p: vec3f, t: f32, foot: f32) -> Near {
   return r;
 }
 @compute @workgroup_size(8, 8)
-fn main(@builtin(global_invocation_id) id: vec3u) {
+fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3u) {
   let dim = vec2u(u.cres.xy);
+  let mid = (vec2f(wg.xy * 8u) + 4.0 + u.jit.xy) * u.cres.zw; let rc = rayDir(mid); sieve(li, camPos(), rc, length(rayDir(mid + 4.5 * u.cres.zw) - rc) * 1.05); workgroupBarrier();
   if (any(id.xy >= dim)) { return; }
   let uv = (vec2f(id.xy) + 0.5 + u.jit.xy) * u.cres.zw;
   let rd = rayDir(uv); let ro = camPos();
@@ -63,7 +76,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   gather(ro, rd, tEnd);
   var t = 0.6 + rnd * 0.25; var pe = -1.0; var pt = 0.0; var fine = 1.0;
   for (var i = 0; i < CLOUD_STEPS; i++) {
-    if (t >= tEnd || T < 0.02) { break; }
+    if (t >= tEnd || T < 0.045) { break; }
     let p = ro + rd * t; let under = t < tBase;
     var w: Wx; if (!under) { w = wxAt(p); }
     let fi = f32(i); let left = f32(CLOUD_STEPS) - fi;
@@ -131,7 +144,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     }
     t += st;
   }
-  if (T < 0.02) { L /= 1.0 - T; T = 0.0; }
+  if (T < 0.045) { L /= 1.0 - T; T = 0.0; }
   if (!(dot(L, L) < 1e8)) { L = vec3f(0.0); }
   textureStore(oCloud, id.xy, vec4f(L, T));
   textureStore(oCDist, id.xy, vec4f(select(tEnd, ds / max(ws, 1e-4), ws > 0.01), tEnd, 0.0, 0.0));

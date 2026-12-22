@@ -1,7 +1,7 @@
 // Land: a fan of strips from 9 to 320 km, denser near the camera, lifted by the height tile.
 struct V { @builtin(position) pos: vec4f, @location(0) p: vec3f, @location(1) c: vec3f }
 struct Light { p: vec4f, c: vec4f }
-const NX = 1300.0; const NZ = 1100.0;
+// NX, NZ: how fine the fan is, from tiers.js
 fn unlay(g: vec2f) -> vec2f { return vec2f(g.x * u.lay.x - g.y * u.lay.y, g.x * u.lay.y + g.y * u.lay.x); }
 fn heightAt(x: vec2f, lod: f32) -> f32 { return textureSampleLevel(tLand, sRep, landUV(x), lod).x; }
 // small fires, as points: never thinner than a pixel, only dimmer
@@ -72,8 +72,8 @@ struct O { @location(0) c: vec4f, @location(1) d: vec4f }
     if (dot(I, LUM) < 0.006) { continue; }
     let nl = sat((dot(n, wd) + 0.30 * flat_) / (1.0 + 0.30 * flat_)); let hv = normalize(wd - rd); let nh = max(dot(n, hv), 0.0); if (nl <= 0.0) { continue; }
     // ridges in between hide the light
-    var sh = 1.0; let st = min(r, 12.0) / 5.0;
-    for (var j = 1; j < 5; j++) { let s = v.p + wd * (st * f32(j)); sh = min(sh, sat(0.5 + (altitude(s) - heightAt(s.xz, 2.0) + 0.03) * 3.0 / (st * f32(j) * 0.12 + 0.25))); if (sh < 0.01) { break; } }
+    var sh = 1.0; let st = min(r, 12.0) / 5.0; let many = select(5, select(3, 1, L.p.w < 0.0), L.p.w < 0.0 || dot(I, LUM) * nl < 0.020); // faint light needs no sharp shadow, and what the clouds throw back has none
+    for (var j = 1; j < many; j++) { let s = v.p + wd * (st * f32(j)); sh = min(sh, sat(0.5 + (altitude(s) - heightAt(s.xz, 2.0) + 0.03) * 3.0 / (st * f32(j) * 0.12 + 0.25))); if (sh < 0.01) { break; } }
     let a = 0.10; let dd = nh * nh * (a - 1.0) + 1.0;
     let spec = a / (3.1416 * dd * dd) * 0.05 * (0.2 + 0.8 * pow(1.0 - sat(dot(hv, wd)), 3.0)) * flat_ * 6.0;
     c += I * sh * (alb * nl + spec * nl);

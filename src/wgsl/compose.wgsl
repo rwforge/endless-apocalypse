@@ -2,7 +2,8 @@
   let px = vec2i(v.pos.xy); let c = textureLoad(tCl, px, 0); let g = textureLoad(tLandC, px, 0); let gd = textureLoad(tDist, px, 0).x;
   if (g.a >= 0.999 && c.a >= 0.999) { return vec4f(g.rgb + c.rgb, 1.0); }
   var sk = vec3f(0.0);
-  if (g.a < 0.999) { let s = sky(rayDir(v.uv)); let h = mix(textureSampleLevel(tHaze, sCl, vec3f(v.uv, 1.0), 0.0), textureSampleLevel(tHaze, sCl, vec3f(v.uv, volW(mix(MOON_AIR, GAP_AIR, sat(s.a - 1.0)))), 0.0), min(s.a, 1.0)); sk = s.rgb * h.a + h.rgb; }
+  if (g.a < 0.999 && c.a > 0.003) { let s = sky(rayDir(v.uv)); /* not behind solid cloud */ let h = mix(textureSampleLevel(tHaze, sCl, vec3f(v.uv, 1.0), 0.0), textureSampleLevel(tHaze, sCl, vec3f(v.uv, volW(mix(MOON_AIR, GAP_AIR, sat(s.a - 1.0)))), 0.0), min(s.a, 1.0)); sk = s.rgb * h.a + h.rgb;
+  }
   // The march stops at the land, so what it found lies in front of it. Only where a ridge meets the sky does the pixel hold what stands
   // behind the ridge (see resolve.wgsl): there cloud further off than the ridge shows only where the ridge leaves the pixel free.
   // cd must not be asked anywhere else: a ray that meets no dust returns the land's own distance.
