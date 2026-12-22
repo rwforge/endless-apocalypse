@@ -222,7 +222,7 @@ function dragon(t, tc0) {
   D.on = 0; if (!settings.dragon || S.gap <= 0) return; const tc = sealTime(t, tc0), m = S.moon, l = 1 / sqrt(m[0] * m[0] + m[2] * m[2]), ax = m[2] * l, az = -m[0] * l; // a: to the right on the disc
   const bx = m[1] * az, by = m[2] * ax - m[0] * az, bz = -m[1] * ax, cy = cos(LIES[0]), sy = sin(LIES[0]), cp = cos(LIES[1]), sp = sin(LIES[1]); D.on = 1; D.x = S.cx + 150 * m[0]; D.y = S.ch + 150 * m[1]; D.z = 150 * m[2]; // b: up on it
   for (let q = 0; q < 4; q++) { // four moments inside half a frame: motion blur
-    const s = tc - q * 0.125 / settings.fps, a = s - 146, breath = 1 + 0.012 * sin(a * 1.4), push = pushing(s), wake = smooth(1.2, 2.4, a) * (1 - smooth(24, 27, a)); // its eyes are open while it struggles
+    const s = tc - q * 0.125 / settings.fps, a = s - 146, breath = 1 + 0.012 * sin(a * 1.4), push = pushing(s), wake = smooth(6.8, 8, a) * (1 - smooth(16, 19, a)); // the shell before its eye goes at a = 6; a second later the eye opens
     D.n = dragonPose(1.4, 0.1, a * 0.45, 0, 0, 0, 0.10 + 0.90 * wake, 1, push); const o0 = q * DV * 8, cr = cos(LIES[2]), sr = sin(LIES[2]), mx = LIES[3] * 19.58 + 2.6 * push * pushAt(s, 0) + 0.10 * push * sin(s * 41), my = LIES[4] * 19.58 + 2.6 * push * pushAt(s, 1) + 0.10 * push * sin(s * 53);
     for (let i = 0; i < D.n; i++) {
       const o = i * 4, w = o0 + o * 2, x = dragonV[o], y = dragonV[o + 1] * breath, z = dragonV[o + 2] * breath, X0 = x * cy + z * sy, Z0 = z * cy - x * sy, Y0 = y * cp + Z0 * sp, X = (X0 * cr - Y0 * sr) * DRAGON + mx, Y = (X0 * sr + Y0 * cr) * DRAGON + my, Z = (Z0 * cp - y * sp) * DRAGON;

@@ -91,7 +91,8 @@ Three sources, so that the scene never depends on one spot in the sky:
   which glows from within where they come through and gives them shreds of cloud to drag along. No hole opens for them on cue.
 - **The seal**, once a cycle. Six times between 147 and 168 s, about four seconds apart and each time somewhere else, what is held inside throws itself
   against the shell: the cracks flare, and two to four small, irregular shards burst out, tumble, shed crumbs and strike the horizon under the moon,
-  the largest as a strike the size of a mountain. About nine seconds after each push golden threads knit across the hole and the crust closes behind
+  the largest as a strike the size of a mountain. In turn they lay open its flank, the head (its eye opens a second later), the tail, the crown, the claws
+  and the hook of a wing. About nine seconds after each push golden threads knit across the hole and the crust closes behind
   them, so that never more than three places are open widely at once. The seams glow on and cool while the moon sets.
 - **The belt's largest stones** come down along the whole horizon at the same time, six of them, slowly.
 
