@@ -8,7 +8,8 @@ These win over `PROMPT.md` where they differ.
   overcast above. Towers and the lower deck were built in milestone 1 and dropped.
 - **No violet rings, no sparks on the moon, no holes that open in the sky on cue.** Built in milestones 4 and 5 and dropped: arbitrary, staged.
 - **The dragon stays sealed in the moon** and is never seen whole. Its flight and flare-outs were built and dropped (commit b193f7d): it cheapened the
-  scene, and a creature that breaks free cannot come round again every four minutes. The seal nearly fails once a cycle and mends.
+  scene, and a creature that breaks free cannot come round again every four minutes. The seal nearly fails once a cycle and mends. It struggles
+  in there, black and blurred, seen only in fragments through small holes; a clear head in a large gap looked silly.
 - **The moon sinks** through the whole cycle and sets burning. It never flies off.
 - **Clouds react to the strikes.** The overcast is thick and already open in places; meteors come down through and in front of those wells and
   light their walls.
@@ -49,4 +50,5 @@ These win over `PROMPT.md` where they differ.
 - What has a lifetime must have faded before it is dropped (dust 44 s, trails 20 s), and strikes outlive the event that threw them.
 - A scrolling noise phase (`u.n0.y` and the like) may only be multiplied by whole numbers, or it jumps each time the phase wraps.
 - `plume()` in `scene.js` works out the box the march searches from the same towers `plume.wgsl` builds: change both, or dust is cut off flat.
-- `SHARD` in `scene.js` are the first seven of `SEALS` in `moon.wgsl`, and the sparks' `PER` is the 2600 in `render.js`.
+- After any change to the sleeper's pose, size or `LIES`, run `node tools/plates.mjs`: it lays the fracture pattern over its eye and writes `src/seal.js`
+  and the block in `moon.wgsl` together (`draw` as argument only sketches it; `tools/lies.py` makes the picture). The sparks' `PER` is the 2600 in `render.js`.

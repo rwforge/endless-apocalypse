@@ -62,7 +62,7 @@ after it passes the glow fades with distance into dark land by itself.
 |---|---|---|---|
 | 0 to 80 s | **Dark land** | Blue and quiet, ridges and old craters below. Distant barrages light up behind the ridges along the curved horizon and glow on the underside of the clouds (09, strip H). A single near meteor now and then. No dragon yet | 230 to 110 km ahead |
 | 80 to 130 s | **Approach** | The barrages come nearer and closer together. The camera tilts up. The red moon burns through the overcast. Fire rains come down one after another, nearer each time. The moon's cracks begin to glow | 110 to 35 km ahead |
-| 130 to 180 s | **Under the rain** | Seven shards tear loose from the moon and strike the horizon below it. Through the gap something looks out. Then the seal mends itself. Fire columns on both sides, clouds torn open, light close to frame 13. The largest shard is the size of a mountain | 35 km ahead to 40 km behind |
+| 130 to 180 s | **Under the rain** | Something inside the moon throws itself against the shell. Shards burst out and strike the horizon below. Then the seal mends itself. Fire columns on both sides, clouds torn open, light close to frame 13. The largest shard is the size of a mountain | 35 km ahead to 40 km behind |
 | 180 to 240 s | **Burnt land** | The camera tilts back down. The horizon takes the moon, its mended seams still glowing. Smoke, ember rivers and fresh craters glow below and die out toward the horizon, until the next belt flickers there | 40 to 130 km behind |
 
 The phases blend into each other; the times say where one gives way to the next. Dark land and burnt land are on screen more than half
@@ -89,9 +89,10 @@ Three sources, so that the scene never depends on one spot in the sky:
   again whole. From its first moment it sinks, slowly at first and faster once its seal has mended, until the horizon takes it.
 - **Fire rains** are the recurring motif, seven in a cycle: a volley of six to thirteen strikes among many small ones, falling out of the overcast itself,
   which glows from within where they come through and gives them shreds of cloud to drag along. No hole opens for them on cue.
-- **The seal**, once a cycle. From 147 to 156 s seven shards tear loose from the shell, tumble down and strike the horizon under the moon, each at
-  half to two thirds of the size of the largest. Through the gap one sees the dark inside and a part of what is held there. From 171 to 186 s golden threads
-  knit across the gap and the crust closes behind them. The seams glow on and cool while the moon sets.
+- **The seal**, once a cycle. Six times between 147 and 168 s, about four seconds apart and each time somewhere else, what is held inside throws itself
+  against the shell: the cracks flare, and two to four small, irregular shards burst out, tumble, shed crumbs and strike the horizon under the moon,
+  the largest as a strike the size of a mountain. About nine seconds after each push golden threads knit across the hole and the crust closes behind
+  them, so that never more than three places are open widely at once. The seams glow on and cool while the moon sets.
 - **The belt's largest stones** come down along the whole horizon at the same time, six of them, slowly.
 
 ### Meteors and impacts
@@ -107,12 +108,12 @@ Three sources, so that the scene never depends on one spot in the sky:
   that climbs through the hole and drifts (10). Seen from this altitude it all runs several times slower than in the close-up strips.
 
 ### What is held in the moon
-- **The dragon of the film, sealed.** It never gets out and is never seen whole. That is why the cycle can repeat: once in every cycle the seal nearly
-  fails, and is mended.
-- **Size.** Far too large for the gap: one eye, part of a jaw, some scales, the rest lost in the dark.
-- **Look.** The inside is nearly black. What shows is a slit eye that burns, wanders and blinks, and embers along the edges of the scales.
-- **Motion.** It heaves itself up against the gap, looks out for about ten seconds, and is pressed back down as the threads close.
-- **Without it.** It can be switched off; the gap then shows only the smouldering dark.
+- **The dragon of the film, sealed**, curled round itself with its wings drawn about it as a shield (film at 4:48), and struggling. It never gets out,
+  and is never seen whole or in any large part. That is why the cycle can repeat: once in every cycle the seal nearly fails, and is mended.
+- **Look**, after the film at 3:13, 4:29 and 4:46: nearly black, a crown of swept spikes, a jagged jaw, armour in wavy bands of which only the edges
+  glow, a small, deep red eye. Behind it smoke with a dark red glow and drifting sparks. Everything soft, as through murk, and half lost in it.
+- **Motion.** It gathers itself for a second and a half, strikes, and sinks back.
+- **Without it.** It can be switched off; the holes then show only the smoke.
 
 ## Numbers
 Luma is linear-light luma of the final image, as defined in `reference/README.md`. Values marked *ours* are choices, not measurements.
@@ -212,7 +213,7 @@ pause or restart them.
 3. **Meteors and impacts.** The full chain from glow to cooling crater, and the burnt land it leaves behind.
 4. **Moon, fire rains and cycle.** All four phases, without the dragon. **Stop: show me the capture set, a recording of the cycle at half
    size and double speed, and 10 s under the rain at real speed and 24 fps.**
-5. **What the moon holds.** Its silhouette first, until a critic who is not told names it a dragon (done), then the seal: shards, gap, eye, mending.
+5. **What the moon holds.** Its silhouette first, until a critic who is not told names it a dragon (done), then the seal: pushes, shards, mending.
    **Stop: show me the seal breaking and mending, and the whole cycle.**
 6. **Finish.** Grading, tiers, Wallpaper Engine properties. Then ask me to close Unity for the final benchmark, and I run it on my desktop.
 

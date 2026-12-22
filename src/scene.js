@@ -3,6 +3,7 @@ const LOOP = Q.get('loop') === '1', SEED = +(Q.get('seed') || 7) | 0;
 const CYCLE = 240, SPEED = 0.4, LAP = CYCLE * SPEED; // s, km/s, km flown in a cycle
 const MAXL = 96, MAXM = 512, MAXH = 8, MAXC = 256, MAXP = 176; // cloud.wgsl, light.wgsl and ground.wgsl loop to the same limits
 const DROP = [0, 0, 0, 0, 0]; // what found its list full: anything above 0 shows as things popping in and out (tools/set.mjs prints it)
+const LSH = SHARD.length;
 const S = {
   flown: 0, cx: 0, ch: 12, yaw: 0, pitch: 0, roll: 0, hfov: 75, tx: 0.7674, tc: 0, belt: 0,
   nL: 0, nM: 0, nH: 0, nC: 0, nP: 0,
@@ -10,7 +11,7 @@ const S = {
   C: new Float32Array(MAXC * 8), P: new Float32Array(MAXP * 12),
   key: new Float32Array(3), keyC: new Float32Array(3), moon: new Float32Array(3), moonR: 7.5 * DEG, moonC: new Float32Array(4),
   amb: new Float32Array(3), bou: new Float32Array(3), hazC: new Float32Array(3), haz: new Float32Array(4), sky: new Float32Array(3), glow: new Float32Array(4),
-  cl: new Float32Array([15, 0.06, 0, 0.30]), lift: new Float32Array([0.0040, 0.0042, 0.0062]), exposure: 1, bloom: 0.10, veil: 0.05, lit: new Float32Array([1, 1, 1]), openA: new Float32Array(12), openB: new Float32Array(12), crack: 0, shock: new Float32Array(12), shA: new Float32Array(28), shB: new Float32Array(28), gap: 0,
+  cl: new Float32Array([15, 0.06, 0, 0.30]), lift: new Float32Array([0.0040, 0.0042, 0.0062]), exposure: 1, bloom: 0.10, veil: 0.05, lit: new Float32Array([1, 1, 1]), openA: new Float32Array(12), openB: new Float32Array(12), crack: 0, shock: new Float32Array(12), shA: new Float32Array(LSH * 4), shB: new Float32Array(LSH * 4), gap: 0, push: 0,
 };
 const put = (a, x, y, z, w) => { a[0] = x; a[1] = y; a[2] = z; if (w !== undefined) a[3] = w; };
 const lerp3 = (a, k, x, y, z) => { a[0] = mix(a[0], x, k); a[1] = mix(a[1], y, k); a[2] = mix(a[2], z, k); };
@@ -191,42 +192,44 @@ function stones(t) {
     meteor(px, py, z, 0.26 * R, dx, dy, 0, 3.4 * R, 26 * f, age * 0.3 + 60, sd, 0, v); smoke(px, py, z, 0.62 * R, 0, sd, dx, dy, 0, 1.9, s, true); light(px, py, z, 1.1 * R, I, I * 0.33, I * 0.09, 20 + 14 * R);
   }
 }
-// ---- the seal. Something is held inside the moon. Once a cycle seven shards tear loose from the shell and fall, each a massive strike under the moon; through the
-// gap one sees fire and a part of what stirs in it; then the seal mends itself, and the moon sinks with its seams cooling. So it can rise whole again
-const SHARD = [[0.08, 0.10], [-0.17, 0.27], [0.31, 0.31], [0.37, -0.03], [0.14, -0.21], [-0.15, -0.07], [0.06, 0.47]]; // their middles on the disc, in moon radii; as in moon.wgsl
-const LOOSE = [150.6, 147.0, 153.4, 148.6, 155.2, 152.0, 156.4], DRIFT = [0.006, -0.042, 0.050, 0.060, 0.022, -0.050, -0.012], BULK = [4.6, 2.5, 2.9, 2.4, 3.1, 2.6, 2.3], GFALL = 0.0290; // s into the cycle; sideways, radii a second; size of the strike; fall, radii a second squared
+// ---- the seal. Something sleeps inside the moon. Once a cycle small shards break out of the shell in six places and fall, the largest of them massive strikes
+// under the moon; through the holes one sees a dark glow and pieces of what lies curled up in it, never much at a time, for the first holes mend while the last
+// still open. Then the moon sinks with its seams cooling. So it can rise whole again. SHARD, their places, is in seal.js
+const LS = SHARD.length, GFALL = 0.046; // fall, radii a second squared
+const PUSH = [147.5, 152, 156, 160, 164, 168]; // s into the cycle: six times it throws itself against the shell, each time somewhere else
+const looseAt = (i) => PUSH[SHARD[i][3]] + 0.9 * hash(i, 3, 140) ** 2, mendAt = (i) => PUSH[SHARD[i][3]] + 8.6 + 1.6 * hash(i, 4, 140);
+function pushing(tc) { let p = 0; for (let g = 0; g < 6; g++) { const a = tc - PUSH[g]; p = max(p, a < 0 ? smooth(-1.7, 0, a) ** 2 : exp(-a / 0.9)); } return p; } // it gathers itself, strikes, and sinks back
+const pushAt = (tc, c) => { let v = 0, w = 1e-3; for (let i = 0; i < LS; i++) { const a = abs(tc - PUSH[SHARD[i][3]] + 0.3), k = Math.exp(-a * a * 0.5); v += SHARD[i][c] * k; w += k; } return v / w; }; // where
+const bulk = (i) => i === 7 ? 4.4 : i % 4 === 1 ? 2.1 + 0.9 * hash(i, 5, 140) : 0.8 + 0.5 * hash(i, 5, 140); // size of the strike
 const moonEl = (tc) => { const m = max(tc - 80, 0), late = max(tc - 175, 0); return 9.4 - 0.058 * m - 0.0037 * late * late; }; // degrees: a slow sinking all along, heavier once the seal has mended
 const sealTime = (t, tc) => HOLD_ON ? tc > 130 && tc < 180 ? 140 + mod(t, 60) : tc : tc; // held under the rain, the seal lives through its minute again and again
 function seal(t, tc0) {
-  const tc = sealTime(t, tc0), per = HOLD_ON ? 60 : CYCLE, off = HOLD_ON ? 140 : 0, held = HOLD_ON && (tc0 < 130 || tc0 > 180); S.gap = 0;
-  for (let i = 0; i < 7; i++) {
-    const a = tc - LOOSE[i], o = i * 4, f = max(a, 0), k = SHARD[i], out = 1 - exp(-f / 1.5), mend = smooth(0, 1, (tc - 171 - 1.15 * i) / 7.5);
-    S.shA[o] = k[0] + DRIFT[i] * f + 0.05 * out * k[0]; S.shA[o + 1] = k[1] + 0.035 * out - 0.5 * GFALL * f * f * smooth(0, 3, f); S.shA[o + 2] = DRIFT[i] * 7 * f + 0.02 * f * f * (i & 1 ? 1 : -1); S.shA[o + 3] = smooth(-9, -0.5, a);
-    S.shB[o] = a >= 0 ? 1 : 0; S.shB[o + 1] = mend; S.shB[o + 2] = f; S.shB[o + 3] = smooth(171 + 1.15 * i, 178 + 1.15 * i, tc) * (1 - smooth(186, 232, tc)); if (a >= 0) S.gap = max(S.gap, 1 - mend);
+  const tc = sealTime(t, tc0), per = HOLD_ON ? 60 : CYCLE, off = HOLD_ON ? 140 : 0, held = HOLD_ON && (tc0 < 130 || tc0 > 180); S.gap = 0; if (!held) { S.push = pushing(tc); S.crack += 0.20 * S.push; } else S.push = 0;
+  for (let i = 0; i < LS; i++) {
+    const k = SHARD[i], t0 = looseAt(i), m0 = mendAt(i), a = tc - t0, o = i * 4, f = max(a, 0), mend = smooth(0, 1, (tc - m0) / 5.5), l = sqrt(k[0] * k[0] + k[1] * k[1]) || 1, kick = 1 - exp(-f / 0.35), drift = 0.075 * k[0] / l + 0.06 * (hash(i, 6, 140) - 0.5);
+    S.shA[o] = k[0] + drift * f + 0.035 * kick * k[0] / l; S.shA[o + 1] = k[1] + 0.055 * kick * (0.4 + max(k[1], 0)) - 0.5 * GFALL * f * f; S.shA[o + 2] = (hash(i, 7, 140) - 0.5) * (1.6 * f + 0.12 * f * f); S.shA[o + 3] = smooth(-3.5, -0.1, a);
+    S.shB[o] = a >= 0 ? 1 : 0; S.shB[o + 1] = mend; S.shB[o + 2] = f; S.shB[o + 3] = smooth(m0 + 0.5, m0 + 5.5, tc) * (1 - smooth(186, 232, tc)); if (a >= 0) S.gap = max(S.gap, 1 - mend);
     if (held) continue;
-    // where it goes behind the horizon it strikes; the moon sinks meanwhile, so the fall is counted from the moon's place then
-    let ft = 6; for (let n = 0; n < 5; n++) { const el = moonEl(LOOSE[i] + ft), need = k[1] + 0.035 + (el + 7.0) / 7.5; ft = sqrt(max(need, 0.2) / (0.5 * GFALL)); }
-    const az = (7.5 + 7.5 * (k[0] * 1.05 + DRIFT[i] * ft)) * DEG, z = 138 + 16 * hash(i, 7, 131), x = z * tan(az);
-    for (let c = floor(t / per), j = c; j > c - 4; j--) massive(x, z, BULK[i], t - (j * per + LOOSE[i] + ft - off), hash(i, 9, 132), 0.38);
-    if (i === 0) for (let c = floor(t / per), j = c; j > c - 2; j--) { const g = t - (j * per + LOOSE[0] + ft - off); if (g > 2 && g < 46) shock(2, x, z - SPEED * g, 1.5 * (g - 2), 2.6 * smooth(2, 6, g) * (1 - smooth(24, 46, g))); }
+    let ft = 7; for (let n = 0; n < 4; n++) ft = sqrt(max(k[1] + 0.03 + (moonEl(t0 + ft) + 7) / 7.5, 0.2) / (0.5 * GFALL)); // when it goes behind the horizon
+    const az = (7.5 + 7.5 * (k[0] + drift * ft)) * DEG, z = 138 + 16 * hash(i, 7, 131), x = z * tan(az), R = bulk(i);
+    for (let c = floor(t / per), j = c; j > c - 4; j--) massive(x, z, R, t - (j * per + t0 + ft - off), hash(i, 9, 132), R > 2 ? 0.38 : 0);
+    if (i === 7) for (let c = floor(t / per), j = c; j > c - 2; j--) { const g = t - (j * per + t0 + ft - off); if (g > 2 && g < 46) shock(2, x, z - SPEED * g, 1.5 * (g - 2), 2.6 * smooth(2, 6, g) * (1 - smooth(24, 46, g))); }
   }
 }
-// ---- what is inside: the dragon of dragon.js, curled up, seen only through the gap (dragonput.wgsl)
-const DRAGON = 118, DG = new Float32Array(DV * 32), D = { on: 0, x: 0, y: 0, z: 0, n: 0 }; // half its wingspan, km
+// ---- the sleeper: the dragon of dragon.js curled up in the shell, seen only through the holes (dragonput.wgsl)
+const DRAGON = 46, LIES = [1.13, 0.21, 2.4, 0.19, -0.14], DG = new Float32Array(DV * 32), D = { on: 0, x: 0, y: 0, z: 0, n: 0 }; // half its wingspan in km; how it is turned: yaw, pitch, then round our line of sight; its middle on the disc
 function dragon(t, tc0) {
-  D.on = 0; if (!settings.dragon || S.gap <= 0) return; const tc = sealTime(t, tc0); D.on = 1; D.x = S.cx + 150 * S.moon[0]; D.y = S.ch + 150 * S.moon[1]; D.z = 150 * S.moon[2];
+  D.on = 0; if (!settings.dragon || S.gap <= 0) return; const tc = sealTime(t, tc0), m = S.moon, l = 1 / sqrt(m[0] * m[0] + m[2] * m[2]), ax = m[2] * l, az = -m[0] * l; // a: to the right on the disc
+  const bx = m[1] * az, by = m[2] * ax - m[0] * az, bz = -m[1] * ax, cy = cos(LIES[0]), sy = sin(LIES[0]), cp = cos(LIES[1]), sp = sin(LIES[1]); D.on = 1; D.x = S.cx + 150 * m[0]; D.y = S.ch + 150 * m[1]; D.z = 150 * m[2]; // b: up on it
   for (let q = 0; q < 4; q++) { // four moments inside half a frame: motion blur
-    const s = tc - q * 0.125 / settings.fps, a = s - 147, rise = smooth(1, 13, a) * (1 - smooth(25, 36, a)); // it heaves itself up against the gap, strains, and is pressed back
-    const turn = -0.10 + 0.24 * sin(a * 0.21 - 0.6), strain = rise * (0.5 + 0.5 * sin(a * 0.75 - 1.2));
-    let fx = 0.50 * cos(turn) + 0.35 * sin(turn), fy = 0.80, fz = -0.50 * cos(turn) + 0.30 * sin(turn), l = sqrt(fx * fx + fy * fy + fz * fz); fx /= l; fy /= l; fz /= l;
-    let rx = fz, rz = -fx; l = sqrt(rx * rx + rz * rz) || 1; rx /= l; rz /= l; const ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx;
-    D.n = dragonPose(1.4 + 0.35 * sin(a * 0.7), 0.35, a * 0.8, 0.26 * sin(a * 0.42) - 0.12, 0.10 + 0.32 * strain, 0.85 - 0.25 * strain, smooth(3.2, 5.2, a) * (1 - smooth(0.16, 0, abs(a - 12.6)) * 0.95) * (1 - smooth(0.16, 0, abs(a - 21.1)) * 0.95)); const o0 = q * DV * 8;
-    // it is placed by its eyes: they come up from below left into the gap, look out, wander, and are pressed back down
-    const e0 = (dEye + 13) * 4, e1 = e0 + 112, kx = (dragonV[e0] + dragonV[e1]) / 2 * DRAGON, ky = (dragonV[e0 + 1] + dragonV[e1 + 1]) / 2 * DRAGON, kz = (dragonV[e0 + 2] + dragonV[e1 + 2]) / 2 * DRAGON;
-    const tx = -13 + 14.0 * rise + 1.8 * sin(a * 0.31), ty = -22 + 24.5 * rise + 0.9 * sin(a * 0.9), px = D.x + tx - (rx * kx + ux * ky + fx * kz), py = D.y + ty - (uy * ky + fy * kz), pz = D.z - (rz * kx + uz * ky + fz * kz);
-    for (let i = 0; i < D.n; i++) { const o = i * 4, x = dragonV[o] * DRAGON, y = dragonV[o + 1] * DRAGON, z = dragonV[o + 2] * DRAGON, w = o0 + o * 2, n0 = dragonN[o], n1 = dragonN[o + 1], n2 = dragonN[o + 2], sk = dragonV[o + 3] === 1 || dragonV[o + 3] === 3;
-      DG[w] = px + rx * x + ux * y + fx * z; DG[w + 1] = py + uy * y + fy * z; DG[w + 2] = pz + rz * x + uz * y + fz * z; DG[w + 3] = dragonV[o + 3];
-      DG[w + 4] = sk ? n0 : rx * n0 + ux * n1 + fx * n2; DG[w + 5] = sk ? n1 : uy * n1 + fy * n2; DG[w + 6] = sk ? 0 : rz * n0 + uz * n1 + fz * n2; DG[w + 7] = dragonN[o + 3]; }
+    const s = tc - q * 0.125 / settings.fps, a = s - 146, breath = 1 + 0.012 * sin(a * 1.4), push = pushing(s), wake = smooth(1.2, 2.4, a) * (1 - smooth(24, 27, a)); // its eyes are open while it struggles
+    D.n = dragonPose(1.4, 0.1, a * 0.45, 0, 0, 0, 0.10 + 0.90 * wake, 1, push); const o0 = q * DV * 8, cr = cos(LIES[2]), sr = sin(LIES[2]), mx = LIES[3] * 19.58 + 2.6 * push * pushAt(s, 0) + 0.10 * push * sin(s * 41), my = LIES[4] * 19.58 + 2.6 * push * pushAt(s, 1) + 0.10 * push * sin(s * 53);
+    for (let i = 0; i < D.n; i++) {
+      const o = i * 4, w = o0 + o * 2, x = dragonV[o], y = dragonV[o + 1] * breath, z = dragonV[o + 2] * breath, X0 = x * cy + z * sy, Z0 = z * cy - x * sy, Y0 = y * cp + Z0 * sp, X = (X0 * cr - Y0 * sr) * DRAGON + mx, Y = (X0 * sr + Y0 * cr) * DRAGON + my, Z = (Z0 * cp - y * sp) * DRAGON;
+      DG[w] = D.x + ax * X + bx * Y + m[0] * Z; DG[w + 1] = D.y + by * Y + m[1] * Z; DG[w + 2] = D.z + az * X + bz * Y + m[2] * Z; DG[w + 3] = dragonV[o + 3]; DG[w + 7] = dragonN[o + 3];
+      const n0 = dragonN[o], n1 = dragonN[o + 1], n2 = dragonN[o + 2]; if (dragonV[o + 3] === 1 || dragonV[o + 3] === 3) { DG[w + 4] = n0; DG[w + 5] = n1; DG[w + 6] = 0; continue; }
+      const N0 = n0 * cy + n2 * sy, M0 = n2 * cy - n0 * sy, N1 = n1 * cp + M0 * sp, NX = N0 * cr - N1 * sr, NY = N0 * sr + N1 * cr, NZ = M0 * cp - n1 * sp; DG[w + 4] = ax * NX + bx * NY + m[0] * NZ; DG[w + 5] = by * NY + m[1] * NZ; DG[w + 6] = az * NX + bz * NY + m[2] * NZ;
+    }
   }
 }
 // a strike's pressure wave, seen as a ring running outwards through the overcast

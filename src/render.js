@@ -1,5 +1,5 @@
 // ---- renderer: textures, passes, one frame
-const UF = ['cam', 'cR', 'cU', 'cF', 'pcam', 'pR', 'pU', 'pF', 'res', 'cres', 'jit', 'num', 'n0', 'n1', 'n2', 'n3', 'n4', 'cl', 'key', 'keyC', 'moon', 'moonC', 'amb', 'bou', 'haz', 'hazC', 'skyC', 'glow', 'belt', 'film', 'lift', 'veil', 'lay', 'gjit', 'lit', 'tim', ['openA', 3], ['openB', 3], 'mstat', 'drag', ['shA', 7], ['shB', 7], ['shock', 3],
+const UF = ['cam', 'cR', 'cU', 'cF', 'pcam', 'pR', 'pU', 'pF', 'res', 'cres', 'jit', 'num', 'n0', 'n1', 'n2', 'n3', 'n4', 'cl', 'key', 'keyC', 'moon', 'moonC', 'amb', 'bou', 'haz', 'hazC', 'skyC', 'glow', 'belt', 'film', 'lift', 'veil', 'lay', 'gjit', 'lit', 'tim', ['openA', 3], ['openB', 3], 'mstat', 'drag', ['shA', LSH], ['shB', LSH], ['shock', 3],
   ['holeA', 8], ['holeB', 8]];
 const UO = {}; let USIZE = 0;
 for (const f of UF) { const [n, k] = Array.isArray(f) ? f : [f, 1]; UO[n] = USIZE; USIZE += 4 * k; }
@@ -137,9 +137,9 @@ function uniforms(t) {
   copy('cl', S.cl); copy('key', S.key); copy('keyC', S.keyC); copy('moon', S.moon, S.moonR); copy('moonC', S.moonC); copy('amb', S.amb); copy('bou', S.bou); copy('haz', S.haz); copy('hazC', S.hazC);
   copy('skyC', S.sky); copy('glow', S.glow); set4('belt', S.belt, 0, 0, 0); { const p = 2 * (LOOP ? TILES.n2[0] : TILES.n2[1]); set4('veil', S.veil, fract(S.flown / p), S.nP, 0); } set4('film', S.exposure * settings.brightness, S.bloom, 0, 0); copy('lift', S.lift);
   const lu = S.flown * LAY[1] / 96, lv = S.flown * LAY[0] / 96; set4('lay', LAY[0], LAY[1], fract(lu), fract(lv));
-  const gj = GJ[frameNo & 7]; set4('gjit', gj[0] * 2 / W, gj[1] * 2 / H, 2 * UD[UO.cU + 3] / H, 0); copy('lit', S.lit); set4('tim', TAU * fract(t / CYCLE), S.tc, 0, mod(t, CYCLE)); UD.set(S.openA, UO.openA); UD.set(S.openB, UO.openB); set4('mstat', S.crack, 0, 0.25 / settings.fps, 0); UD.set(S.shA, UO.shA); UD.set(S.shB, UO.shB); UD.set(S.shock, UO.shock);
+  const gj = GJ[frameNo & 7]; set4('gjit', gj[0] * 2 / W, gj[1] * 2 / H, 2 * UD[UO.cU + 3] / H, 0); copy('lit', S.lit); set4('tim', TAU * fract(t / CYCLE), S.tc, 0, mod(t, CYCLE)); UD.set(S.openA, UO.openA); UD.set(S.openB, UO.openB); set4('mstat', S.crack, S.push, 0.25 / settings.fps, 0); UD.set(S.shA, UO.shA); UD.set(S.shB, UO.shB); UD.set(S.shock, UO.shock);
   if (D.on) { const o = UO.cF, r = UO.cR, q = UO.cU, dx = D.x - S.cx, dy = D.y - S.ch, w = max(dx * UD[o] + dy * UD[o + 1] + D.z * UD[o + 2], 0.1), ty = UD[q + 3]; // the square of the screen it is drawn in
-    set4('drag', (dx * UD[r] + dy * UD[r + 1] + D.z * UD[r + 2]) / (w * ty), (dx * UD[q] + dy * UD[q + 1] + D.z * UD[q + 2]) / (w * ty), 16 / (w * ty), w); queue.writeBuffer(dbo, 0, DG); }
+    set4('drag', (dx * UD[r] + dy * UD[r + 1] + D.z * UD[r + 2]) / (w * ty), (dx * UD[q] + dy * UD[q + 1] + D.z * UD[q + 2]) / (w * ty), 20 / (w * ty), w); queue.writeBuffer(dbo, 0, DG); }
   UD.set(S.HA, UO.holeA); UD.set(S.HB, UO.holeB);
   queue.writeBuffer(ubo, 0, UD); if (S.nL) queue.writeBuffer(lbo, 0, S.L, 0, S.nL * 8); if (S.nM) queue.writeBuffer(mbo, 0, S.M, 0, S.nM * 12);
   if (S.nC) queue.writeBuffer(cbo, 0, S.C, 0, S.nC * 8); if (S.nP) queue.writeBuffer(pbo, 0, S.P, 0, S.nP * 12);
