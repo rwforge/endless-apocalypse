@@ -18,13 +18,14 @@ These win over `PROMPT.md` where they differ.
 
 ## Map
 - `src/scene.js` everything on screen from scene time and seed; `src/render.js` textures, passes and one frame; `src/tiers.js` quality;
-  `src/host.js` Wallpaper Engine; `src/gpu.js` passes declared by a list of bindings.
+  `src/host.js` Wallpaper Engine (its property entries: `wallpaper-engine-properties.json`); `src/main.js` the live loop, a change of tier, a lost device; `src/gpu.js` passes declared by a list of bindings.
 - `src/wgsl/field.wgsl` the overcast, shared by the light volume and the cloud march. `light.wgsl` fills the light volume, `haze.wgsl` sums the
-  air, `cloud.wgsl` marches overcast and plumes, `plume.wgsl` is an impact's dust and fire, `resolve.wgsl` upsamples with history.
+  air, `cloud.wgsl` marches overcast and plumes, `dust.wgsl` is dust, fire columns and smoke as volumes,
+  `plume.wgsl` what all share of them (the record, the one wind), `resolve.wgsl` upsamples with history.
 - `sparks.wgsl` the sparks round a fire column, `arcs.wgsl` thrown debris, `sky.wgsl` moon, shards and the inside of the gap, `moon.wgsl` the seal's plates.
 - `src/dragon.js` what the moon holds: one pose, modelled in radii of the moon's disc; `dragon.wgsl` draws it flat into `tDrag`, `sky.wgsl` puts it behind the holes. `strain()`, `seal()`, `dragon()`, `massive()` and `stones()` in `scene.js` run the climax. `node tools/captive.mjs` draws the silhouette.
 - `gen_*.wgsl` make noise, weather and land once at start. `ground.wgsl` draws the land, `scar.wgsl` new craters into a map laid out like the view,
-  `gtaa.wgsl` smooths the land, `post.wgsl` is the film curve.
+  `gtaa.wgsl` smooths the land, `post.wgsl` is the shimmer of hot air and the film curve.
 - `node build.mjs` joins it all into `index.html`, which is the product.
 
 ## Commands
@@ -37,6 +38,8 @@ These win over `PROMPT.md` where they differ.
   flash rules from a recording, `python tools/pops.py` finds what jumps in one frame. Run it after any change to events or lifetimes.
 - `node tools/still.mjs "<query>" <time> <out.png>` holds scene time still: what still changes is sampling noise. `node tools/ab.mjs <rounds> "<times>"
   <folder> ...` compares builds on the shared GPU, interleaved, best time kept; two runs of one build differ by over 10% otherwise.
+- `node tools/live.mjs "<query>" <seconds> [fps]` runs it as a visitor would: frame rate and the longest gaps. `node tools/live.mjs host` changes quality and frame rate, loses the
+  graphics device and sets the other properties while it runs.
 - `node tools/bench.mjs high "<name>|<query>|<time>" ...` cost, with the yardstick that says whether the run counts.
 
 ## Breaks silently
@@ -48,7 +51,11 @@ These win over `PROMPT.md` where they differ.
   and again as loop bounds in `cloud.wgsl`, `light.wgsl` and `ground.wgsl`.
 - What has a lifetime must have faded before it is dropped (dust 44 s, trails 20 s), and strikes outlive the event that threw them.
 - A scrolling noise phase (`u.n0.y` and the like) may only be multiplied by whole numbers, or it jumps each time the phase wraps.
-- `plume()` in `scene.js` works out the box the march searches from the same towers `plume.wgsl` builds: change both, or dust is cut off flat.
+- `plume()` in `scene.js` works out the box the march searches and hands the same towers to `dust.wgsl` (`S.T`, 8 numbers of 4 a plume): a new height or width there goes into both, or dust is cut off flat.
 - `src/seal.js` and the block in `moon.wgsl` are written together by `node tools/plates.mjs`: never edit one alone. The sparks' `PER` is the 2600 in `render.js`.
 - `MEET` in `cloud.wgsl` is how many plumes a ray can meet; with too few, fire and dust are missing in box-shaped pieces. Nothing prints it.
+- A line comment put into the middle of a long line removes the code behind it, without an error: `build.mjs` refuses it and exits with 1.
+- A ray that runs out of steps leaves the far clouds out, and what stands behind them shines through. Strides near plumes are held short, but never below a share of `need` (`cloud.wgsl`).
+- History (`resolve.wgsl`, `gtaa.wgsl`) is held to the frame in colour and in coverage separately; together, old light survives at edges as thin dark lines.
+- `captures` taken with `--warm` under 8 show edges that are not there in motion.
 - A light with a negative source radius shines on the land alone (`light.wgsl` skips it).

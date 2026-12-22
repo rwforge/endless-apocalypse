@@ -76,7 +76,9 @@ the live scene keeps changing.
   For the approach and the rain it sinks slowly to about 60%, which leaves 21, since the moon and the dragon do not fit otherwise.
 - **Clouds.** One thick overcast above us, truly volumetric, already open in places. No deck below and no towers. It answers what comes through it:
   meteors light the walls of its wells, tear cloud out and drag it down behind them, and near strikes send a pressure wave through it.
-- **Ground.** Layered ridges and plains, scarred by craters of different ages, with ember rivers and scattered fires where the belt has
+- **Wind.** One slow, steady wind for smoke, dust, fire and sparks: smoke bows between the ground and the cloud it hangs from.
+- **Hot air** trembles over fire and glowing ground, a pixel or two, in broad slow waves. Never in the sky.
+- **Ground.** Plum-black rock against pale flats that shine a little (01, 09). Layered ridges and plains, scarred by craters of different ages, with ember rivers and scattered fires where the belt has
   passed. New craters have a raised rim, an ejecta blanket, rays and a glowing floor. Craters, fires and ember rivers cool over
   roughly 90 s. Small craters are bowls; large ones have terraces and a central peak. The film never shows a crater from above, so first download up to five public-domain NASA or USGS images
   into `reference/craters/`.
@@ -86,8 +88,9 @@ Three sources, so that the scene never depends on one spot in the sky:
 - **The moon** gives the steady rain. Burning pieces of its shell trail fire as they fall into the belt (19, strip G). It is about
   15 degrees wide, 41% of the frame height, and is the main light of the approach. First only its lower edge shows through the cloud (05),
   then all of it (06), then its shell cracks into glowing plates. It cracks and glows, but never bursts, so that it can rise
-  again whole. From its first moment it sinks, slowly at first and faster once its seal has mended, until the horizon takes it.
-- **Small ones land too.** Even the tiny embers far off strike the ground that is there, with a spark and a little light.
+  again whole. From its first moment it sinks, slowly at first and faster once its seal has mended. Low down it reddens and dissolves
+  into the air from below, until the horizon takes it.
+- **Small ones land too.** Even the tiny embers far off strike the ground that is there, with a spark and a little light. Near strikes throw dark blocks that drag smoke among the burning pieces.
 - **Fire rains** are the recurring motif, seven in a cycle: a volley of six to thirteen strikes among many small ones, falling out of the overcast itself,
   which glows from within where they come through and gives them shreds of cloud to drag along. No hole opens for them on cue.
 - **The seal**, once a cycle. Six times between 147 and 168 s, at uneven intervals, what is held inside tries to spread its wings and cannot. It strains
@@ -150,9 +153,9 @@ and full GPU clock, and are *ours*:
 
 - 24 fps leaves more time per frame than most real-time scenes get. Spend it on cloud and light samples within the frame, not on long
   temporal history: twelve frames of history are half a second here, which shows as light lagging behind every flash.
-- High also has to hold at 60 fps, for when the setting is raised.
+- High also has to hold at 60 fps, for when the setting is raised: above 36 fps it takes coarser clouds, since more frames share the work.
 - At most 1 GB of video memory at High, because Unity shares the card.
-- Tiers change sample counts, internal resolution and particle counts. All four show the same scene with the same composition.
+- Tiers change sample counts, resolution and the land's mesh. All four show the same scene with the same composition.
 
 ## Wallpaper Engine
 - Installed here: version 2.9.0.74, whose browser is Chromium 156. `probe/index.html` ran in it and drew with WebGPU on the RTX 3080 Ti,
