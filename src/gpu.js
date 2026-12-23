@@ -44,7 +44,7 @@ function makePass(def) {
     ? device.createComputePipelineAsync({ label: def.name, layout, compute: { module, entryPoint: def.entry || 'main' } })
     : device.createRenderPipelineAsync({ label: def.name, layout, vertex: { module, entryPoint: def.vs || 'vs' }, fragment: { module, entryPoint: def.fs || 'fs', targets: def.targets },
       primitive: { topology: def.topology || 'triangle-list' }, depthStencil: def.depth, multisample: { count: def.samples || 1 } });
-  const P = { name: def.name, names, bgl, module, pipe: null, bgs: {}, ready: pipe.then((p) => { P.pipe = p; }) };
+  const P = { name: def.name, names, bgl, module, pipe: null, bgs: {}, ready: pipe.then((p) => { P.pipe = p; progress(passes.filter((q) => q.pipe).length / passes.length); }) };
   passes.push(P);
   return P;
 }

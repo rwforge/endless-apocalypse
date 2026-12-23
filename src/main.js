@@ -1,6 +1,5 @@
 // ---- start, live loop, and the hooks the capture tool drives
 const T0 = +(Q.get('t') || 0), DRIVEN = Q.has('driven');
-const OPEN = 76; // s where a browser tab starts: the horizon burns and the first near meteor falls 8 s later; a wallpaper starts at 0, in the dark
 let drawn_n = 0; const gaps = window.__gaps = []; // ms between frames, for tools/live.mjs
  window.__drawn = () => [drawn_n, performance.now()];
 const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
@@ -26,11 +25,11 @@ addEventListener('mousemove', (e) => { LEAN.tx = e.clientX / innerWidth * 2 - 1;
 function lean(dt) { const on = settings.parallax ? 1 : 0, k = 1 - exp(-dt / 0.45); LEAN.x += (LEAN.tx * on - LEAN.x) * k; LEAN.y += (LEAN.ty * on - LEAN.y) * k; S.leanX = LEAN.x; S.leanY = LEAN.y; }
 async function start() {
   canvas = document.getElementById('c'); ctx = canvas.getContext('webgpu');
-  pickTier(); await initDevice(); await bake();
+  pickTier(); await initDevice(); await bake(); loadedPart = 0.5;
   let seen = settings.dirty; pickTier(); await rebuild(); // the host's settings arrive while this loads: what came by now is built at once, what comes later by the first tick
   if (DRIVEN) { window.__ready = true; return; }
   // the page clock jumps after a pause: the step is clamped, and the limiter keeps its remainder
-  let last = performance.now(), acc = 0, t = Q.has('t') || settings.hosted ? T0 : OPEN, drawn = last;
+  let last = performance.now(), acc = 0, t = T0, drawn = last;
   const tick = (now) => {
     requestAnimationFrame(tick);
     const dt = min(now - last, 250); last = now; const iv = 1000 / settings.fps; acc += dt;
@@ -39,7 +38,7 @@ async function start() {
     if (seen !== settings.dirty) { seen = settings.dirty; if (pickTier()) { rebuild(); return; } }
     if (gaps.length < 8000) gaps.push(now - drawn); const step = min(now - drawn, 250) / 1000; t += step; drawn = now; lean(step);
     if (innerWidth !== pageW || innerHeight !== pageH) resize(innerWidth, innerHeight);
-    draw(t); drawn_n++;
+    draw(t); if (!drawn_n++) queue.onSubmittedWorkDone().then(loaded);
   };
   requestAnimationFrame(tick);
 }
@@ -106,4 +105,4 @@ window.__slice = async (t, alt, x0, z0, size, part, n = 256) => {
   await p.ready; const e = device.createCommandEncoder(), c = e.beginComputePass(); c.setPipeline(p.pipe); c.setBindGroup(0, commonBG); c.setBindGroup(1, bindGroup(p, 's')); c.dispatchWorkgroups(n / 8, n / 8); c.end();
   e.copyBufferToBuffer(out, 0, rd, 0, n * n * 16); queue.submit([e.finish()]); await rd.mapAsync(GPUMapMode.READ); return Array.from(new Float32Array(rd.getMappedRange()), (v) => +v.toFixed(4));
 };
-start().catch((e) => { console.error(e); window.__failed = String(e && e.message || e); say('Could not start: ' + (e && e.message || e)); });
+start().catch((e) => { console.error(e); loader.remove(); window.__failed = String(e && e.message || e); say('Could not start: ' + (e && e.message || e)); });
