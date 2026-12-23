@@ -1,5 +1,6 @@
 // ---- start, live loop, and the hooks the capture tool drives
 const T0 = +(Q.get('t') || 0), DRIVEN = Q.has('driven');
+const OPEN = 76; // s where a browser tab starts: the horizon burns and the first near meteor falls 8 s later; a wallpaper starts at 0, in the dark
 let drawn_n = 0; const gaps = window.__gaps = []; // ms between frames, for tools/live.mjs
  window.__drawn = () => [drawn_n, performance.now()];
 const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
@@ -25,10 +26,11 @@ addEventListener('mousemove', (e) => { LEAN.tx = e.clientX / innerWidth * 2 - 1;
 function lean(dt) { const on = settings.parallax ? 1 : 0, k = 1 - exp(-dt / 0.45); LEAN.x += (LEAN.tx * on - LEAN.x) * k; LEAN.y += (LEAN.ty * on - LEAN.y) * k; S.leanX = LEAN.x; S.leanY = LEAN.y; }
 async function start() {
   canvas = document.getElementById('c'); ctx = canvas.getContext('webgpu');
-  pickTier(); await initDevice(); await bake(); await rebuild();
+  pickTier(); await initDevice(); await bake();
+  let seen = settings.dirty; pickTier(); await rebuild(); // the host's settings arrive while this loads: what came by now is built at once, what comes later by the first tick
   if (DRIVEN) { window.__ready = true; return; }
   // the page clock jumps after a pause: the step is clamped, and the limiter keeps its remainder
-  let last = performance.now(), acc = 0, t = T0, drawn = last, seen = settings.dirty;
+  let last = performance.now(), acc = 0, t = Q.has('t') || settings.hosted ? T0 : OPEN, drawn = last;
   const tick = (now) => {
     requestAnimationFrame(tick);
     const dt = min(now - last, 250); last = now; const iv = 1000 / settings.fps; acc += dt;

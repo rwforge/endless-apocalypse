@@ -5,7 +5,7 @@ const [q, s, fps] = process.argv.slice(2), host = q === 'host', pg = await openP
 const rate = async (sec) => { const a = await pg.evaluate('__drawn()'); await wait(sec * 1000); const b = await pg.evaluate('__drawn()'); return ((b[0] - a[0]) / (b[1] - a[1]) * 1000).toFixed(2) + ' fps'; };
 try {
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 3440, height: 1440, deviceScaleFactor: 1, mobile: false });
-  await pg.send('Page.navigate', { url: pathToFileURL(path.join(ROOT, 'index.html')).href + '?' + (host ? 't=100' : q + (fps ? '&fps=' + fps : '')) }); await wait(5000);
+  await pg.send('Page.navigate', { url: pathToFileURL(path.join(ROOT, 'index.html')).href + '?' + (host ? 't=100&fps=24' : q + '&fps=' + (fps || 24)) }); await wait(5000);
   if (!host) { await pg.evaluate('__gaps.length=0'); const r = await rate(+s), g = await pg.evaluate('__gaps.slice().sort((a,b)=>b-a)'); console.log(r + ' over ' + s + ' s, longest gaps ' + g.slice(0, 5).map((x) => x.toFixed(0)).join(' ') + ' ms, over 52 ms: ' + g.filter((x) => x > 52).length, JSON.stringify(await pg.evaluate('__state()')), (await pg.evaluate('window.__errors||[]')).join('\n')); }
   else {
     const say = async (n) => console.log(n.padEnd(26) + JSON.stringify(await pg.evaluate('__state()')) + '  ' + await rate(3) + '  ' + (await pg.evaluate('window.__errors||[]')).join(' | '));
