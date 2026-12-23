@@ -1,10 +1,15 @@
 # Endless Apocalypse
 
-**An endless flight over a dying planet, in one HTML file.** It runs in the browser or as a live wallpaper.
+## A non-interactive flythrough of a dying planet
 
-![The moon's shell breaks open over burning land](.github/screenshots/seal.jpg)
+A slow, endless flight through a storm of falling stars, drawn live by your graphics card. One HTML file of about 180 KB, to watch in the
+browser or run as a wallpaper.
 
-[Watch it live](https://rwforge.github.io/endless-apocalypse/) · [Video](https://www.youtube.com/watch?v=kfnYrs--i9Q)
+**[▶ Watch the video on YouTube](https://www.youtube.com/watch?v=kfnYrs--i9Q)** · **[Run it live in your browser](https://rwforge.github.io/endless-apocalypse/)**
+
+![A cracked, burning moon breaks open over fire columns and dust clouds](.github/screenshots/seal.jpg)
+
+## What you see
 
 A belt of meteor rain circles the planet like a weather front. Every four minutes it sweeps over you: first a glow behind far ridges, then
 fire all around, then burnt land. Behind it sinks a cracked red moon with something sealed inside, which almost gets out once a cycle.
