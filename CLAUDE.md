@@ -7,7 +7,7 @@ These win over `PROMPT.md` where they differ.
 - **No cloud below us and no cloud towers.** Below is land: ridges, plains, craters; only thin mist in the valleys. The one cloud layer is the
   overcast above. Towers and the lower deck were built in milestone 1 and dropped.
 - **No violet rings, no sparks on the moon, no holes that open in the sky on cue.** Built in milestones 4 and 5 and dropped: arbitrary, staged.
-- **The dragon stays sealed in the moon** and is never seen whole. Its flight and flare-outs were built and dropped (commit b193f7d): it cheapened the
+- **The dragon stays sealed in the moon** and is never seen whole. Its flight and flare-outs were built and dropped (commit 9241d76): it cheapened the
   scene, and a creature that breaks free cannot come round again every four minutes. The seal nearly fails once a cycle and mends. In
   there it strains to spread its wings, black behind the holes, without a face. Dropped: its shadow through the shell (the rock stopped looking solid), a head in a large gap (silly), a curled-up body sliding about (a chicken).
 - **The moon sinks** through the whole cycle and sets burning. It never flies off.
