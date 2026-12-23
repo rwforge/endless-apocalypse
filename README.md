@@ -58,6 +58,7 @@ With Claude Code (Opus 5.6), from a written brief and a lot of looking. [`PROMPT
 
 The single-file format was inspired by [Abyssal Garden](https://github.com/Noniv/abyssal-garden), the light and mood by the Final Fantasy XIV
 cinematic "End of an Era". This is a fan work with no game assets in it, and it is not affiliated with Square Enix.
+One hash function comes from Dave Hoskins' "Hash without Sine" (MIT).
 
 ## License
 
